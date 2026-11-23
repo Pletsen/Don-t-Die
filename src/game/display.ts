@@ -13,19 +13,26 @@ function read(key: string) {
 const autoCap = parseFloat(read('dontdie_dpr_cap') ?? '') || 3;
 const initialDpr = Math.min(window.devicePixelRatio || 1, read('dontdie_fx_reduced') === '1' ? 2 : 3, autoCap);
 
-/** Height of the phone's notch / status bar area, read from CSS. */
-function safeAreaTop(): number {
+/**
+ * A safe-area inset in CSS px (notch / status bar on top, gesture or nav bar
+ * at the bottom). Prefers Capacitor's injected `--safe-area-inset-*` variables
+ * (needed on older Android WebViews), falling back to `env()`.
+ */
+function safeArea(side: 'top' | 'bottom'): number {
   const probe = document.createElement('div');
-  probe.style.cssText = 'position:fixed;top:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden';
+  probe.style.cssText = `position:fixed;top:0;visibility:hidden;padding-top:var(--safe-area-inset-${side},env(safe-area-inset-${side},0px))`;
   document.body.appendChild(probe);
   const value = parseFloat(getComputedStyle(probe).paddingTop) || 0;
   probe.remove();
   return value;
 }
+const safeAreaTop = () => safeArea('top');
+const safeAreaBottom = () => safeArea('bottom');
 
 export const display = {
   dpr: initialDpr,
   safeTop: safeAreaTop,
+  safeBottom: safeAreaBottom,
   /** The canvas size in CSS pixels (what the player actually sees). */
   size(scene: Phaser.Scene) {
     return { w: scene.scale.width / this.dpr, h: scene.scale.height / this.dpr };

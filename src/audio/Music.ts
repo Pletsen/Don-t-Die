@@ -83,6 +83,11 @@ class MusicEngine {
   }
 
   /** 0 in menus, 1 while playing. */
+  /** Music on/off from Settings (sound effects are muted separately). */
+  setEnabled(_on: boolean) {
+    // TODO(gameplay): fade the music bus to 0 / VOLUME.
+  }
+
   setEnergy(e: number) {
     this.energy = e;
     if (this.ctx && this.padFilter) {
