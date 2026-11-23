@@ -40,6 +40,10 @@ export const EV = {
   /** UI -> Game: a different skin was equipped. */
   skin: 'dd-skin',
   fxChanged: 'dd-fx-changed',
+  /** UI -> everyone: a setting changed (sound, music, haptics). */
+  settingsChanged: 'dd-settings-changed',
+  /** Game -> UI: ducks were paid into the bank ({ amount, reason }). */
+  reward: 'dd-reward',
 } as const;
 
 /** `level: null` means survival mode. */
@@ -63,6 +67,8 @@ export interface DeathData extends HudData {
   isNewBest: boolean;
   cause: 'wall' | 'saw' | 'bomb';
   deaths: number;
+  /** Ducks paid into the bank by this run anyway (survival distance). */
+  reward: number;
 }
 
 export interface ClearData extends HudData {
@@ -74,6 +80,8 @@ export interface ClearData extends HudData {
   turns: number;
   warped: boolean;
   ducks: number;
+  /** Ducks paid into the bank for this clear (first clear + new stars), on top of `ducks`. */
+  reward: number;
 }
 
 export interface FrenzyData {

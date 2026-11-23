@@ -371,6 +371,7 @@ export class GameScene extends Phaser.Scene {
       isNewBest,
       cause,
       deaths: save.deaths,
+      reward: 0, // TODO(gameplay): survival distance payout
     };
     this.time.delayedCall(520, () => {
       if (isNewBest && meters > 1) sfx.newBest();
@@ -420,6 +421,7 @@ export class GameScene extends Phaser.Scene {
       turns: this.gateTurns,
       warped: this.course.warped,
       ducks: this.ducks,
+      reward: 0, // TODO(gameplay): first-clear + new-star payout
     };
     this.time.delayedCall(650, () => this.game.events.emit(EV.cleared, data));
   }
@@ -1063,8 +1065,37 @@ export class GameScene extends Phaser.Scene {
     if (this.sys.isPaused()) return;
     this.sys.pause();
     window.setTimeout(() => {
-      if (this.sys.isPaused()) this.sys.resume();
+      // Never lift a pause the player asked for.
+      if (this.sys.isPaused() && !this.userPaused) this.sys.resume();
     }, ms);
+  }
+
+  // --- Player pause (pause button, Android back, app sent to background) ------
+
+  private userPaused = false;
+
+  private isRunning(): boolean {
+    return this.state === 'play';
+  }
+
+  /** True while the player is alive mid-run, i.e. when pausing makes sense. */
+  canPause(): boolean {
+    return this.isRunning() && !this.userPaused;
+  }
+
+  get isUserPaused(): boolean {
+    return this.userPaused;
+  }
+
+  /** Freeze or unfreeze the run. The scene keeps rendering the frozen frame. */
+  setUserPaused(on: boolean) {
+    if (on === this.userPaused) return;
+    this.userPaused = on;
+    if (on) {
+      if (!this.sys.isPaused()) this.sys.pause();
+    } else if (this.sys.isPaused()) {
+      this.sys.resume();
+    }
   }
 
   /**

@@ -13,6 +13,9 @@ const KEYS = {
   skins: 'dontdie_skins',
   skin: 'dontdie_skin',
   intro: 'dontdie_intro_seen',
+  musicOff: 'dontdie_music_off',
+  hapticsOff: 'dontdie_haptics_off',
+  freePull: 'dontdie_free_pull_used',
 };
 
 function read(key: string): string | null {
@@ -117,5 +120,36 @@ export const save = {
   setFxReduced(v: boolean) {
     this.fxReduced = v;
     write(KEYS.fxReduced, v ? '1' : '0');
+  },
+
+  /** Music on/off, separate from the sound effects (`muted`). */
+  musicOn: read(KEYS.musicOff) !== '1',
+  setMusicOn(v: boolean) {
+    this.musicOn = v;
+    write(KEYS.musicOff, v ? '0' : '1');
+  },
+  /** Vibration on/off. Independent of reduced FX. */
+  hapticsOn: read(KEYS.hapticsOff) !== '1',
+  setHapticsOn(v: boolean) {
+    this.hapticsOn = v;
+    write(KEYS.hapticsOff, v ? '0' : '1');
+  },
+  /** The one free DUCK-O-MATIC pull every new player gets has been used. */
+  freePullUsed: read(KEYS.freePull) === '1',
+  setFreePullUsed() {
+    this.freePullUsed = true;
+    write(KEYS.freePull, '1');
+  },
+
+  /** Wipes all progress and settings, then reloads the page. */
+  resetAll() {
+    for (const k of Object.values(KEYS)) {
+      try {
+        localStorage.removeItem(k);
+      } catch {
+        // Ignore.
+      }
+    }
+    location.reload();
   },
 };
