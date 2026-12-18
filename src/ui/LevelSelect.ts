@@ -4,7 +4,7 @@ import { save } from '../game/storage';
 import { readJSON, writeJSON } from '../game/persist';
 import { css } from '../game/palette';
 import { sfx } from '../audio/Sfx';
-import { drawStar, hexColor, makeButton, makeIconButton, makeText, type Button, type IconButton } from './widgets';
+import { MIN_HIT, drawStar, hexColor, makeButton, makeIconButton, makeText, type Button, type IconButton } from './widgets';
 import { palette } from '../game/palette';
 import { drawIcon } from './icons';
 import { TEX } from '../fx/textures';
@@ -36,6 +36,16 @@ export const setUnlocked = (set: LevelSet): boolean => {
   if (!prev) return true;
   return save.starsFor(levelId(prev, UNLOCK_AT)) > 0 || LEVELS_OF[set].some((l) => save.starsFor(l.id) > 0);
 };
+
+/** EASY level whose clear opens SURVIVAL (its first corner comes fast, so it needs the basics first). */
+export const SURVIVAL_AFTER = 3;
+
+/**
+ * SURVIVAL opens with a clear of EASY 3. Saves that have played on (stars in
+ * NORMAL or HARD, or a SURVIVAL record) are not locked out of it.
+ */
+export const survivalUnlocked = (): boolean =>
+  save.starsFor(levelId('easy', SURVIVAL_AFTER)) > 0 || save.totalStars() > 0 || save.hardStars() > 0 || save.best > 0;
 
 export const isUnlocked = (id: number) => setUnlocked(setOf(id)) && (levelNumber(id) === 1 || save.starsFor(id - 1) > 0);
 
@@ -102,9 +112,9 @@ export class LevelSelect {
 
     WORLDS.forEach((w, i) => {
       this.worldLabels.push(
-        makeText(scene, 0, 0, `WORLD ${i + 1} · ${w.name}`, { font: 'mono', size: 11, color: hexColor(w.color), spacing: 2 }),
+        makeText(scene, 0, 0, `WORLD ${i + 1} · ${w.name}`, { font: 'mono', size: 12, color: hexColor(w.color), spacing: 1.5 }),
       );
-      this.worldStars.push(makeText(scene, 0, 0, '', { font: 'mono', size: 11, color: '#8fa3b5', spacing: 1 }).setOrigin(1, 0));
+      this.worldStars.push(makeText(scene, 0, 0, '', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 1 }).setOrigin(1, 0));
     });
 
     // EASY / NORMAL / HARD tabs. Until a set opens its tab is a teaser:
@@ -112,7 +122,7 @@ export class LevelSelect {
     for (const set of SETS) {
       const label = set.toUpperCase();
       this.tabs[set] = makeButton(scene, { label, width: 104, height: 34, style: 'ghost', color: SET_COLOR[set], onPress: () => this.setSet(set) });
-      this.lockedTabs[set] = makeButton(scene, { label, icon: 'lock', width: 104, height: 34, style: 'ghost', color: 0x4a5866, onPress: () => this.lockedSet(set) });
+      this.lockedTabs[set] = makeButton(scene, { label, icon: 'lock', width: 104, height: 34, style: 'ghost', color: 0x6f8496, onPress: () => this.lockedSet(set) });
     }
 
     for (const level of ALL_LEVELS) {
@@ -185,7 +195,7 @@ export class LevelSelect {
     if (!setUnlocked(this.set)) this.set = 'easy';
     for (const set of SETS) {
       const open = setUnlocked(set);
-      this.tabs[set].setVisible(open).setAlpha(set === this.set ? 1 : 0.45);
+      this.tabs[set].setVisible(open).setAlpha(set === this.set ? 1 : 0.7);
       this.lockedTabs[set].setVisible(!open);
     }
     this.header.setText(SET_HEADER[this.set]).setColor(this.set === 'normal' ? '#eaf6ff' : hexColor(SET_COLOR[this.set]));
@@ -205,9 +215,9 @@ export class LevelSelect {
       if (!open) {
         // Locked: dim tile, small number, a lock.
         t.bg.fillStyle(0x0a0f16, 0.85).fillRoundedRect(-s / 2, -s / 2, s, s, r);
-        t.bg.lineStyle(1, 0x1c2733, 1).strokeRoundedRect(-s / 2, -s / 2, s, s, r);
-        t.num.setColor('#34414f').setY(-8).setScale(0.7);
-        drawIcon(t.stars, 'lock', 0, s * 0.2, 14, 0x34414f);
+        t.bg.lineStyle(1, 0x4f6275, 1).strokeRoundedRect(-s / 2, -s / 2, s, s, r);
+        t.num.setColor('#5d7183').setY(-8).setScale(0.7);
+        drawIcon(t.stars, 'lock', 0, s * 0.2, 14, 0x5d7183);
         continue;
       }
       t.num.setScale(1);
@@ -216,7 +226,7 @@ export class LevelSelect {
       t.num.setColor(css.ink).setY(stars > 0 ? -6 : 0);
       if (stars > 0) {
         // Earned stars are gold; missing ones dark.
-        for (let i = 0; i < 3; i++) drawStar(t.stars, (i - 1) * 12, s * 0.26, 5, i < stars ? 0xffd21f : 0x2a3644, true);
+        for (let i = 0; i < 3; i++) drawStar(t.stars, (i - 1) * 12, s * 0.26, 5, i < stars ? 0xffd21f : 0x6a7f92, true);
       }
       // A tiny rainbow warp star in the corner: you found this level's secret.
       if (save.warps.has(t.level.id)) t.warp.setPosition(s / 2 - 9, -s / 2 + 9).setVisible(true);
@@ -263,8 +273,9 @@ export class LevelSelect {
     const k = Math.min(1, width / (3 * 104 + 2 * 10));
     SETS.forEach((set, i) => {
       const x = (i - 1) * 114 * k;
-      this.tabs[set].setPosition(x, y + 4).setScale(k);
-      this.lockedTabs[set].setPosition(x, y + 4).setScale(k).setData('x', x);
+      // (y + 7: with their 48 dp tap zones the tabs stay clear of the back button above.)
+      this.tabs[set].setPosition(x, y + 7).setScale(k);
+      this.lockedTabs[set].setPosition(x, y + 7).setScale(k).setData('x', x);
     });
     y += 50;
     const plateTop = y - 10;
@@ -289,6 +300,12 @@ export class LevelSelect {
     const avail = h - top - 16;
     const scale = Math.min(1, avail / contentH);
     this.root.setScale(scale);
+    // The tabs are 34 px high and shrink with the screen; their tap zone stays 48 dp on the glass.
+    const hitH = MIN_HIT / (k * scale);
+    for (const set of SETS) {
+      this.tabs[set].setHit(104, hitH);
+      this.lockedTabs[set].setHit(104, hitH);
+    }
     this.root.setPosition(w / 2, top - 44);
     this.refresh();
   }

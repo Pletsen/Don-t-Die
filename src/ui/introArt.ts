@@ -23,7 +23,7 @@ export function setsArt(scene: Phaser.Scene, opened: LevelSet): CardArt {
   const labels = sets.map((s, i) =>
     makeText(scene, (i - 1) * 104, 0, s.toUpperCase(), { size: 15, spacing: 2, color: i > at ? '#3a4756' : hexColor(SET_COLOR[s]) }).setOrigin(0.5),
   );
-  const tag = makeText(scene, 0, 38, 'UNLOCKED!', { font: 'mono', size: 11, weight: '700', color: hexColor(SET_COLOR[opened]), spacing: 3 }).setOrigin(0.5);
+  const tag = makeText(scene, 0, 38, 'UNLOCKED!', { font: 'mono', size: 12, weight: '700', color: hexColor(SET_COLOR[opened]), spacing: 3 }).setOrigin(0.5);
   tag.setX((at - 1) * 104);
   const root = scene.add.container(0, 0, [glow, g, ...labels, tag]);
   const W = 94;
@@ -70,8 +70,8 @@ export function reactorArt(scene: Phaser.Scene): CardArt {
   const shown = (['rare', 'epic', 'legendary'] as const).map((r) => SKINS.find((s) => s.rarity === r)!);
   const halo = add.image(110, -6, TEX.glow).setBlendMode(Phaser.BlendModes.ADD);
   const skin = add.image(110, -6, skinTexture(shown[0].id));
-  const label = makeText(scene, 110, 44, '', { font: 'mono', size: 10, weight: '700', spacing: 2 }).setOrigin(0.5);
-  const count = makeText(scene, -88, 44, '100 DUCKS', { font: 'mono', size: 10, weight: '700', color: '#ffd21f', spacing: 2 }).setOrigin(0.5);
+  const label = makeText(scene, 110, 44, '', { font: 'mono', size: 12, weight: '700', spacing: 1.5 }).setOrigin(0.5);
+  const count = makeText(scene, -88, 44, '100 DUCKS', { font: 'mono', size: 12, weight: '700', color: '#ffd21f', spacing: 2 }).setOrigin(0.5);
   const root = add.container(0, 0, [g, core, ...ducks, halo, skin, label, count]);
   const PERIOD = 2.6;
   return {

@@ -71,7 +71,14 @@ export interface ButtonOpts {
   onPress: () => void;
 }
 
-export type Button = Phaser.GameObjects.Container & { setLabel(label: string): void };
+/** Smallest tap target (dp): every button's hit zone is at least this big, whatever it looks like. */
+export const MIN_HIT = 48;
+
+export type Button = Phaser.GameObjects.Container & {
+  setLabel(label: string): void;
+  /** Resize the tap zone (e.g. when a parent container is scaled down, to keep 48 dp on screen). */
+  setHit(w: number, h: number): void;
+};
 
 const mix = (a: number, b: number, t: number) => {
   const ch = (c: number, s: number) => (c >> s) & 255;
@@ -178,13 +185,17 @@ export function makeButton(scene: Phaser.Scene, o: ButtonOpts): Button {
     drawIcon(icon, o.icon, -total / 2 + size / 2, 0, size, ghost ? color : 0x041016);
   };
   placeIcon();
-  const hit = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
+  // The tap zone may be bigger than the drawn button (a 40 px ghost button is still a 48 px target).
+  const hit = scene.add.zone(0, 0, Math.max(w, MIN_HIT), Math.max(h, MIN_HIT)).setInteractive({ useHandCursor: true });
   parts.push(hit);
 
   const btn = scene.add.container(0, 0, parts) as Button;
   btn.setLabel = (label: string) => {
     txt.setText(label);
     placeIcon();
+  };
+  btn.setHit = (hw: number, hh: number) => {
+    hit.setSize(Math.max(hw, MIN_HIT), Math.max(hh, MIN_HIT));
   };
   hit.on('pointerdown', () => {
     if (inactive(hit)) return;
@@ -220,7 +231,7 @@ export function makeIconButton(
   btn.setIcon = (icon: IconName, active = true) => {
     g.clear();
     g.fillStyle(0x080c12, 0.72).fillCircle(0, 0, 20);
-    g.lineStyle(1.5, active ? color : 0x2a3644, active ? 0.9 : 1).strokeCircle(0, 0, 20);
+    g.lineStyle(1.5, active ? color : 0x566a7c, active ? 0.9 : 1).strokeCircle(0, 0, 20);
     drawIcon(g, icon, 0, 0, 18, active ? color : 0x6f8496);
   };
   btn.setIcon(name);

@@ -17,7 +17,7 @@ export class BootScene extends Phaser.Scene {
     createSkinTextures(this);
     // Bitmap fonts for numbers that change all the time (see glowFont.ts).
     makeGlowFont(this, 'hud', { size: 28, weight: '600', color: css.ink, glow: css.cyan });
-    makeGlowFont(this, 'hudSmall', { size: 11, family: 'mono', color: css.inkDim });
+    makeGlowFont(this, 'hudSmall', { size: 13, family: 'mono', color: css.inkDim });
     makeGlowFont(this, 'big', { size: 84, color: '#ffffff', glow: '#ffffff', glowBlur: 20, chars: ' 0123456789.,+-x%M!' });
     this.scene.launch('Game');
     this.scene.launch('UI');

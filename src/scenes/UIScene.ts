@@ -7,7 +7,7 @@ import { LEVELS, LEVELS_OF, SET_NAME, UNLOCK_AT, WORLDS, lastOfSet, levelById, l
 import { sfx } from '../audio/Sfx';
 import { music } from '../audio/Music';
 import { hexColor, makeButton, makeIconButton, makeText, type Button, type IconButton, type TextOpts } from '../ui/widgets';
-import { LevelSelect, nextLevelToPlay, rememberSet, setUnlocked } from '../ui/LevelSelect';
+import { LevelSelect, SURVIVAL_AFTER, nextLevelToPlay, rememberSet, setUnlocked, survivalUnlocked } from '../ui/LevelSelect';
 import { skinById, skinTexture, RARITIES, SPIN_COST } from '../game/skins';
 import { abilityFor } from '../game/abilities';
 import { ClearScreen } from '../ui/ClearScreen';
@@ -50,6 +50,8 @@ const LEVEL_TIPS: Record<number, number> = {
 const TIPS_KEY = 'dontdie_tips_seen';
 /** The one-time "your skins live in the REACTOR" bubble on the menu. */
 const REACTOR_TIP_KEY = 'dontdie_tip_reactor';
+/** The one-time "HIT THE MIDDLE = PERFECT" hint over the first corner of EASY 2. */
+const PERFECT_HINT_KEY = 'dontdie_hint_perfect';
 /** Saves from before EASY existed hear about it once. */
 const EASY_NEWS_KEY = 'dontdie_news_easy';
 /** One-time intro cards and the menu tour. */
@@ -80,6 +82,9 @@ export class UIScene extends Phaser.Scene {
   private progress!: Phaser.GameObjects.Graphics;
   private comboText!: Phaser.GameObjects.Text;
   private comboBadge!: Phaser.GameObjects.Graphics;
+  private perfectHint!: Phaser.GameObjects.Container;
+  /** EASY 2 is on and its PERFECT hint hasn't been shown yet. */
+  private perfectHintDue = false;
   private musicBtn!: IconButton;
   private soundBtn!: IconButton;
   private fxBtn!: IconButton;
@@ -92,6 +97,8 @@ export class UIScene extends Phaser.Scene {
   private playBtn!: Button;
   private levelsBtn!: Button;
   private survivalBtn!: Button;
+  /** SURVIVAL before it opens: greyed, with a lock; a tap shakes it and says what opens it. */
+  private survivalLocked!: Button;
   private skinsBtn!: Button;
   private dailyBtn!: Button;
   private helpBtn!: IconButton;
@@ -141,6 +148,7 @@ export class UIScene extends Phaser.Scene {
   private flavorText!: Phaser.GameObjects.Text;
   /** After a Daily Run: "LIKE <GUEST>? FIRE UP THE REACTOR", opens the shop. */
   private guestLink!: Phaser.GameObjects.Text;
+  private guestHit!: Phaser.GameObjects.Zone;
   // CONTINUE on the death card (levels only: GameScene decides when it's on offer).
   private continueBtn!: Button;
   private continueRing!: Phaser.GameObjects.Graphics;
@@ -393,15 +401,23 @@ export class UIScene extends Phaser.Scene {
 
   private buildHud() {
     this.progress = this.add.graphics();
-    this.distLabel = this.text(0, 0, 'DISTANCE', { font: 'mono', size: 10, color: css.inkDim, spacing: 1.6 });
+    this.distLabel = this.text(0, 0, 'DISTANCE', { font: 'mono', size: 13, color: css.inkDim, spacing: 1.4 });
     this.distValue = this.add.bitmapText(0, 0, 'hud', '0.0 M', 28);
-    this.subValue = this.add.bitmapText(0, 0, 'hudSmall', '', 11).setLetterSpacing(0.5);
-    this.rightLabel = this.text(0, 0, 'BEST', { font: 'mono', size: 10, color: css.inkDim, spacing: 1.6 }).setOrigin(1, 0);
+    this.subValue = this.add.bitmapText(0, 0, 'hudSmall', '', 13).setLetterSpacing(0.5);
+    this.rightLabel = this.text(0, 0, 'BEST', { font: 'mono', size: 13, color: css.inkDim, spacing: 1.4 }).setOrigin(1, 0);
     this.rightValue = this.add.bitmapText(0, 0, 'hud', '', 28).setOrigin(1, 0);
     this.comboBadge = this.add.graphics().setAlpha(0);
     this.comboText = this.text(0, 0, '', { size: 18, color: css.orange, glow: true, spacing: 1.5 })
       .setOrigin(0.5)
       .setAlpha(0);
+
+    // A short, non-blocking hint (see maybePerfectHint): a dark pill with one line.
+    const hintText = this.text(0, 0, 'HIT THE MIDDLE = PERFECT', { size: 14, color: css.cyan, spacing: 1.5 }).setOrigin(0.5);
+    const hintBg = this.add.graphics();
+    const hw = hintText.width + 36;
+    hintBg.fillStyle(0x05070a, 0.78).fillRoundedRect(-hw / 2, -17, hw, 34, 17);
+    hintBg.lineStyle(1.5, palette.cyan, 0.8).strokeRoundedRect(-hw / 2, -17, hw, 34, 17);
+    this.perfectHint = this.add.container(0, 0, [hintBg, hintText]).setAlpha(0);
 
     this.hud = this.add.container(0, 0, [
       this.progress,
@@ -412,6 +428,7 @@ export class UIScene extends Phaser.Scene {
       this.rightValue,
       this.comboBadge,
       this.comboText,
+      this.perfectHint,
     ]);
     this.hud.setVisible(false);
   }
@@ -429,8 +446,8 @@ export class UIScene extends Phaser.Scene {
   private buildAbilityPill() {
     this.abilityBg = this.add.graphics();
     this.abilityIcon = this.add.image(-96, 0, skinTexture('classic')).setScale(0.3);
-    this.abilityName = this.text(-76, -8, '', { size: 13, spacing: 1.2 }).setOrigin(0, 0.5);
-    this.abilityStatus = this.text(-76, 9, '', { font: 'mono', size: 9, color: css.inkDim, spacing: 1 }).setOrigin(0, 0.5);
+    this.abilityName = this.text(-76, -9, '', { size: 13, spacing: 1.2 }).setOrigin(0, 0.5);
+    this.abilityStatus = this.text(-76, 9, '', { font: 'mono', size: 12, color: css.inkDim, spacing: 0.5 }).setOrigin(0, 0.5);
     this.abilityPill = this.add.container(0, 0, [this.abilityBg, this.abilityIcon, this.abilityName, this.abilityStatus]);
     this.hud.add(this.abilityPill);
   }
@@ -454,7 +471,7 @@ export class UIScene extends Phaser.Scene {
     const color = skin.glow;
     const g = this.abilityBg.clear();
     g.fillStyle(0x0a0e14, 0.72).fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
-    g.lineStyle(1.5, state === 'used' || state === 'recharging' ? 0x2a3644 : color, state === 'active' ? 1 : 0.7);
+    g.lineStyle(1.5, state === 'used' || state === 'recharging' ? 0x566a7c : color, state === 'active' ? 1 : 0.7);
     g.strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
     if (state === 'active') {
       g.fillStyle(color, 0.28).fillRoundedRect(-w / 2 + 3, -h / 2 + 3, Math.max(h - 6, (w - 6) * frac), h - 6, (h - 6) / 2);
@@ -463,7 +480,7 @@ export class UIScene extends Phaser.Scene {
     setIfChanged(this.abilityName, def.name);
     this.abilityName.setColor(state === 'used' || state === 'recharging' ? css.inkDim : css.ink);
     const status =
-      state === 'ready' ? 'TAP 4 TIMES FAST TO ACTIVATE' : state === 'active' ? `${Math.ceil(frac * 10)} SEC` : state === 'used' ? 'USED THIS LEVEL' : 'RECHARGING';
+      state === 'ready' ? 'TAP 4X FAST TO ACTIVATE' : state === 'active' ? `${Math.ceil(frac * 10)} SEC` : state === 'used' ? 'USED THIS LEVEL' : 'RECHARGING';
     setIfChanged(this.abilityStatus, status);
     this.abilityStatus.setColor(state === 'ready' ? hexColor(RARITIES[skin.rarity].color) : css.inkDim);
   }
@@ -640,7 +657,7 @@ export class UIScene extends Phaser.Scene {
     this.titleLayers = [magenta, cyan, main];
 
     this.subtitle = this.text(0, 0, 'ONE TAP. ALWAYS RIGHT.', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 4 }).setOrigin(0.5);
-    this.statsLine = this.text(0, 0, '', { font: 'mono', size: 11, color: '#8fa3b5', spacing: 1.2 }).setOrigin(0.5);
+    this.statsLine = this.text(0, 0, '', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 1 }).setOrigin(0.5).setAlign('center').setLineSpacing(5);
 
     // Main menu: the game opens here. The demo run plays in the top half,
     // behind the logo; the buttons sit on a dark dock in the bottom half.
@@ -655,6 +672,15 @@ export class UIScene extends Phaser.Scene {
       style: 'ghost',
       color: 0xff9a2e,
       onPress: () => this.play(null),
+    });
+    this.survivalLocked = makeButton(this, {
+      label: 'SURVIVAL',
+      icon: 'lock',
+      width: 146,
+      height: 46,
+      style: 'ghost',
+      color: 0x6f8496,
+      onPress: () => this.pokeSurvival(),
     });
     // The QUACK REACTOR: new skins come out of it, and your collection lives in it.
     this.skinsBtn = makeButton(this, {
@@ -690,6 +716,7 @@ export class UIScene extends Phaser.Scene {
       this.playBtn,
       this.levelsBtn,
       this.survivalBtn,
+      this.survivalLocked,
       this.skinsBtn,
       this.dailyBtn,
       this.dailyDot,
@@ -836,7 +863,9 @@ export class UIScene extends Phaser.Scene {
     this.tipText.setWordWrapWidth(270);
     this.flavorText = this.text(0, 0, '', { size: 14, color: css.magenta, spacing: 1.2 }).setOrigin(0.5);
     this.guestLink = this.text(0, 0, '', { size: 13, color: '#ffd21f', spacing: 1.2 }).setOrigin(0.5).setVisible(false);
-    this.guestLink.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+    // The link is one line of text: its tap zone is a separate 48 dp tall rectangle round it.
+    this.guestHit = this.add.zone(0, 0, 10, 48).setInteractive({ useHandCursor: true });
+    this.guestHit.on('pointerdown', () => {
       if (this.mode !== 'dead' || !this.guestLink.visible || this.over.getData('inactive')) return;
       sfx.unlock();
       sfx.click();
@@ -849,7 +878,7 @@ export class UIScene extends Phaser.Scene {
     this.continueBtn = makeButton(this, { label: 'CONTINUE', width: 236, height: 56, color: 0xffd21f, onPress: () => this.continueRun() });
     this.continueRing = this.add.graphics();
     this.continueDuck = this.add.image(0, 0, TEX.duck).setScale(0.26 / DUCK_RES);
-    this.continueNote = this.text(0, 0, '', { font: 'mono', size: 11, color: '#8fa3b5', spacing: 1.2 }).setOrigin(0.5);
+    this.continueNote = this.text(0, 0, '', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 1.2 }).setOrigin(0.5);
     this.confetti = this.add
       .particles(0, 0, TEX.shard, {
         emitting: false,
@@ -874,6 +903,7 @@ export class UIScene extends Phaser.Scene {
       this.tipText,
       this.flavorText,
       this.guestLink,
+      this.guestHit,
       this.continueBtn,
       this.continueRing,
       this.continueDuck,
@@ -892,10 +922,10 @@ export class UIScene extends Phaser.Scene {
     const side = 16;
 
     this.distLabel.setPosition(side, top);
-    this.distValue.setPosition(side, top + 12);
-    this.subValue.setPosition(side, top + 44);
+    this.distValue.setPosition(side, top + 15);
+    this.subValue.setPosition(side, top + 47);
     this.rightLabel.setPosition(w - side, top);
-    this.rightValue.setPosition(w - side, top + 12);
+    this.rightValue.setPosition(w - side, top + 15);
     // Music, sound and effects sit top-right in menus; during a run only the
     // pause button shows (no accidental mutes mid-run).
     this.musicBtn.setPosition(w - side - 24 - 104, top + 22);
@@ -907,21 +937,41 @@ export class UIScene extends Phaser.Scene {
     this.pausePlate.lineStyle(1.5, 0x1c2a3a, 1).strokeRoundedRect(-160, -150, 320, 310, 24);
     this.comboText.setPosition(w / 2, top + 76);
     this.comboBadge.setPosition(w / 2, top + 76);
+    this.perfectHint.setPosition(w / 2, top + 118);
     this.abilityPill?.setPosition(w / 2, h - 40);
 
-    const titleSize = Phaser.Math.Clamp(w * 0.17, 48, 100);
-    this.titleLayers.forEach((t) => t.setFontSize(titleSize));
-    const cy = this.titleY();
+    // The dock first: on a short screen the logo has to fit in what is left above it.
+    const bottom = h - display.safeBottom();
+    const dockH = Math.min(330, Math.max(290, h * 0.4));
+    const dockTop = bottom - dockH;
+    let titleSize = Phaser.Math.Clamp(w * 0.17, 48, 100);
+    let cy = h * 0.2 + display.safeTop();
+    let showLogo = true;
+    if (h < 500) {
+      // Split screen / landscape: the logo shrinks into the gap between the icon row and the
+      // dock (no tagline), and drops out if even that is too small, so nothing sits on it.
+      const iconBottom = top + 48;
+      const room = dockTop - iconBottom - 6;
+      titleSize = Math.min(titleSize, Math.floor(room * 0.85));
+      showLogo = titleSize >= 26;
+      cy = iconBottom + 3 + room / 2;
+      if (!showLogo && w >= 560) {
+        // Landscape: the icon row has a wide empty middle, so the logo goes there.
+        titleSize = 34;
+        showLogo = true;
+        cy = top + 22;
+      }
+    }
+    this.titleCy = cy;
+    this.titleLayers.forEach((t) => t.setFontSize(titleSize).setVisible(showLogo));
     this.titleLayers.forEach((t) => t.setPosition(w / 2, cy));
+    this.subtitle.setVisible(h >= 500);
     this.subtitle.setPosition(w / 2, cy + titleSize * 0.6);
     this.helpBtn.setPosition(side + 24, top + 22);
     this.recordsBtn.setPosition(side + 24 + 52, top + 22);
     this.settingsBtn.setPosition(side + 24 + 104, top + 22);
 
     // The dock: a dark plate over the bottom of the screen.
-    const bottom = h - display.safeBottom();
-    const dockH = Math.min(330, Math.max(290, h * 0.4));
-    const dockTop = bottom - dockH;
     const dw = Math.min(w - 16, 420);
     this.dock.clear();
     this.dock.fillStyle(0x070b12, 0.9).fillRoundedRect(w / 2 - dw / 2, dockTop, dw, dockH + 40, 28);
@@ -929,6 +979,7 @@ export class UIScene extends Phaser.Scene {
     this.playBtn.setPosition(w / 2, dockTop + 58);
     this.levelsBtn.setPosition(w / 2 - 78, dockTop + 132);
     this.survivalBtn.setPosition(w / 2 + 78, dockTop + 132);
+    this.survivalLocked.setPosition(w / 2 + 78, dockTop + 132);
     this.skinsBtn.setPosition(w / 2 - 78, dockTop + 190);
     this.dailyBtn.setPosition(w / 2 + 78, dockTop + 190);
     this.dailyDot.setPosition(w / 2 + 78 + 66, dockTop + 190 - 18);
@@ -939,7 +990,7 @@ export class UIScene extends Phaser.Scene {
     this.layoutOver();
 
     this.select.layout(w, h, top + 52);
-    this.shop.layout(w, h, top + 48);
+    this.shop.layout(w, h, top + 24);
     this.daily.layout(w, h, top + 4);
     this.records.layout(w, h, top + 4);
     this.settings.layout(w, h, top + 4);
@@ -968,8 +1019,11 @@ export class UIScene extends Phaser.Scene {
     this.tweens.add({ targets: target, alpha, duration: 220 });
   }
 
+  /** Where the logo sits (set by layout: 20 % down, or squeezed under the icon row on a short screen). */
+  private titleCy = 0;
+
   private titleY() {
-    return display.size(this).h * 0.2 + display.safeTop();
+    return this.titleCy;
   }
 
   /** The main menu: logo, PLAY, SURVIVAL and SKINS. */
@@ -978,6 +1032,7 @@ export class UIScene extends Phaser.Scene {
     this.pauseSheet.setVisible(false);
     this.countdown.setVisible(false);
     this.mode = 'menu';
+    this.syncBanner();
     this.banner.setInRun(false);
     this.hideScreens();
     this.fadeOut(this.select.root);
@@ -993,19 +1048,24 @@ export class UIScene extends Phaser.Scene {
     const badge = progress.dailyBadge();
     this.dailyDot.setVisible(badge.claim || badge.missionsLeft > 0);
     this.dailyBtn.setLabel(badge.streak > 1 ? `DAILY · ${badge.streak}` : 'DAILY');
+    const open = survivalUnlocked();
+    this.survivalBtn.setVisible(open);
+    this.survivalLocked.setVisible(!open);
     const next = nextLevelToPlay();
     this.playBtn.setLabel(Object.keys(save.stars).length > 0 ? `PLAY  ·  ${levelName(next)}` : 'PLAY');
 
     this.title.setVisible(true).setAlpha(0);
     this.fadeIn(this.title);
     if (!this.logoLit) this.igniteLogo();
-    // Stars of the main game; before NORMAL opens, EASY's.
+    // Stars of the main game; before NORMAL opens, EASY's. The set is named
+    // (Records counts all three sets, so a bare "0 / 60" looked like a mismatch).
     const easyOnly = save.totalStars() === 0 && !setUnlocked('normal');
-    const stars = easyOnly ? save.easyStars() : save.totalStars();
-    const parts = [`${stars} / ${LEVELS.length * 3} STARS`, `${save.ducks} DUCKS`];
-    if (save.hardStars() > 0) parts.splice(1, 0, `${save.hardStars()} HARD`);
-    if (save.best > 0) parts.push(`BEST ${save.best.toFixed(0)} M`);
-    this.statsLine.setText(parts.join('   ·   '));
+    const starLine = easyOnly
+      ? `EASY ${save.easyStars()} / ${LEVELS_OF.easy.length * 3} STARS`
+      : `NORMAL ${save.totalStars()} / ${LEVELS.length * 3} STARS` + (save.hardStars() > 0 ? `   ·   HARD ${save.hardStars()}` : '');
+    const rest = [`${save.ducks} DUCKS`];
+    if (save.best > 0) rest.push(`BEST ${save.best.toFixed(0)} M`);
+    this.statsLine.setText(`${starLine}\n${rest.join('   ·   ')}`);
     this.fitStatsLine();
     this.calmSoon();
     this.maybeMenuTour();
@@ -1047,7 +1107,9 @@ export class UIScene extends Phaser.Scene {
           target: at(this.survivalBtn, 146, 46),
           color: 0xff9a2e,
           title: 'SURVIVAL',
-          body: 'One endless run that keeps getting faster. How far can you go? A duck for every 200 m.',
+          body: survivalUnlocked()
+            ? 'One endless run that keeps getting faster. How far can you go? A duck for every 200 m.'
+            : `Locked for now: it opens when you clear EASY ${SURVIVAL_AFTER}. One endless run that keeps getting faster, and a duck for every 200 m.`,
         },
         {
           target: at(this.skinsBtn, 146, 46),
@@ -1124,7 +1186,7 @@ export class UIScene extends Phaser.Scene {
               title: 'HARD MODE UNLOCKED!',
               color: palette.crimson,
               art: (sc) => setsArt(sc, 'hard'),
-              body: 'Every level remixed: faster, narrower,\nmore hazards, and double the ducks.',
+              body: 'Every level remixed: faster, narrower,\nmore saws and bombs, and double the ducks.',
               note: 'NO RUSH: NORMAL GOES ON TO LEVEL 20.\nHARD WAITS FOR YOU UNDER LEVELS.',
               primary: { label: `KEEP PLAYING ${from}` },
               secondary: { label: 'TRY HARD 1', onPress: () => this.play(first) },
@@ -1276,7 +1338,22 @@ export class UIScene extends Phaser.Scene {
     this.calmSoon();
   }
 
+  /** A tap on the locked SURVIVAL button: it shakes, and a toast says how to open it. */
+  private pokeSurvival() {
+    sfx.denied();
+    const b = this.survivalLocked;
+    const x = b.x;
+    this.tweens.killTweensOf(b);
+    this.tweens.add({ targets: b, x: x + 4, duration: 40, yoyo: true, repeat: 2, onComplete: () => b.setX(x) });
+    this.toast(`CLEAR EASY ${SURVIVAL_AFTER} TO UNLOCK SURVIVAL`, 1800);
+  }
+
   private play(level: number | null) {
+    // SURVIVAL stays shut until EASY 3 is cleared, whatever way it is asked for.
+    if (level === null && !survivalUnlocked()) {
+      this.pokeSurvival();
+      return;
+    }
     this.coach.cancelTour();
     // A one-time tip card right before a level that brings something new.
     const n = level !== null ? levelNumber(level) : 0;
@@ -1349,7 +1426,26 @@ export class UIScene extends Phaser.Scene {
       this.rightLabel.setText('BEST');
       this.rightValue.setText(`${save.best.toFixed(1)} M`).clearTint();
     }
+    // The first run of EASY 2 gets a short PERFECT hint at its first corner.
+    this.perfectHintDue = !!level && setOf(level.id) === 'easy' && levelNumber(level.id) === 2 && !readJSON<boolean>(PERFECT_HINT_KEY, false);
+    this.tweens.killTweensOf(this.perfectHint);
+    this.perfectHint.setAlpha(0);
     this.onHud(d, true);
+  }
+
+  /**
+   * "HIT THE MIDDLE = PERFECT" on EASY 2, once, as the ball nears its first
+   * corner. The tip card before the level stays as it is; this just says it
+   * again where it matters, without stopping the run. (First corners come at
+   * about 12 m on the EASY levels.)
+   */
+  private maybePerfectHint(meters: number) {
+    if (!this.perfectHintDue || meters < 6) return;
+    this.perfectHintDue = false;
+    writeJSON(PERFECT_HINT_KEY, true);
+    this.perfectHint.setScale(0.8);
+    this.tweens.add({ targets: this.perfectHint, alpha: 1, scale: 1, duration: 220, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: this.perfectHint, alpha: 0, delay: 3200, duration: 400 });
   }
 
   private lastHud: HudData = { meters: 0, seconds: 0, goal: null };
@@ -1363,6 +1459,7 @@ export class UIScene extends Phaser.Scene {
    */
   private onHud(d: HudData, force = false) {
     this.lastHud = d;
+    this.maybePerfectHint(d.meters);
     const now = this.time.now;
     if (!force && now - this.lastHudDraw < 33) return;
     this.lastHudDraw = now;
@@ -1463,7 +1560,7 @@ export class UIScene extends Phaser.Scene {
 
   private onDied(d: DeathData) {
     this.mode = 'dead';
-    this.banner.setInRun(false);
+    // (Settled after the card is laid out, below: see syncBanner.)
     this.pauseSheet.setVisible(false);
     this.countdown.setVisible(false);
     this.tapsFrom = this.time.now + 300;
@@ -1483,9 +1580,9 @@ export class UIScene extends Phaser.Scene {
 
     // Tips for the first deaths, so a crash always teaches something.
     const tips = {
-      early: 'TOO EARLY. WAIT UNTIL THE BALL IS INSIDE THE CORNER SQUARE, THEN TAP.',
-      late: 'TOO LATE. TAP AS SOON AS THE BALL ENTERS THE CORNER SQUARE.',
-      hazard: 'TURN SO YOUR LINE MISSES WHAT IS AHEAD. EARLY TURNS GO LEFT, LATE TURNS RIGHT.',
+      early: 'TOO EARLY. WAIT UNTIL THE BALL IS IN THE GLOWING SQUARE, THEN TAP.',
+      late: 'TOO LATE. TAP WHEN THE BALL IS IN THE GLOWING SQUARE.',
+      hazard: 'TURN SO YOU MISS THE SAWS AND BOMBS. TAP EARLY TO GO LEFT, LATE TO GO RIGHT.',
       power: 'TIP: TAP 4 TIMES FAST FOR YOUR SKIN\'S SUPER POWER.',
     };
     let tip = '';
@@ -1560,6 +1657,8 @@ export class UIScene extends Phaser.Scene {
       this.game.events.emit(EV.continueDecline);
     }
     this.layoutOver();
+    this.syncBanner();
+    this.banner.setInRun(false);
 
     this.over.setVisible(true).setAlpha(0).setY(32);
     this.tweens.add({ targets: this.scrim, alpha: 0.78, duration: 220 });
@@ -1617,7 +1716,7 @@ export class UIScene extends Phaser.Scene {
     parts.push([this.timeText, 26], [this.bestText, 26]);
     if (hasTip) parts.push([this.tipText, 50]);
     if (hasFlavor) parts.push([this.flavorText, 28]);
-    if (this.guestLink.visible) parts.push([this.guestLink, 30]);
+    if (this.guestLink.visible) parts.push([this.guestLink, 42]);
     const offer = this.continueBtn.visible;
     if (offer) parts.push([this.continueBtn, 62], [this.continueNote, 22]);
     parts.push([this.retryPill, 78], [this.overLevels, 56]);
@@ -1628,6 +1727,9 @@ export class UIScene extends Phaser.Scene {
       obj.setPosition(cx, y + hgt / 2);
       y += hgt;
     }
+    // The guest link's tap zone follows its text.
+    this.guestHit.setPosition(this.guestLink.x, this.guestLink.y).setSize(this.guestLink.width + 24, 48);
+    if (this.guestHit.input) this.guestHit.input.enabled = this.guestLink.visible;
     if (level) this.overBar.setX(cx);
     this.tipText.setWordWrapWidth(270);
     const btnY = this.overLevels.y;
@@ -1774,6 +1876,7 @@ export class UIScene extends Phaser.Scene {
     this.mode = 'clear';
     this.lastClear = d;
     this.prepareCard('clear');
+    this.syncBanner();
     this.banner.setInRun(false);
     this.pauseSheet.setVisible(false);
     this.countdown.setVisible(false);
@@ -1784,7 +1887,7 @@ export class UIScene extends Phaser.Scene {
     // Rewards progress paid for this clear (first clear, new stars ...).
     const run = progress.lastRun;
     const rewards = run && run.cleared ? run.rewards.filter((r) => r.ducks > 0) : [];
-    this.clearScreen.show(d, rewards.map((r) => `${r.label} +${r.ducks}`).join('   ·   '));
+    this.clearScreen.show(d, rewards);
     if (run?.firstClear) this.maybeUnlockCard(d.level);
     // Ducks bonked on the way or paid for the clear: maybe there's a charge now.
     if (d.ducks + rewards.reduce((a, r) => a + r.ducks, 0) > 0) this.maybeShowSpinBanner(1600);
@@ -1809,7 +1912,7 @@ export class UIScene extends Phaser.Scene {
     bg.lineStyle(2, 0xffd21f, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 20);
     const icon = this.add.image(-w / 2 + 34, 0, TEX.duck).setScale(0.42 / DUCK_RES);
     const title = this.text(-w / 2 + 64, -14, 'REACTOR READY!', { size: 15, color: '#ffd21f', spacing: 1 }).setOrigin(0, 0.5);
-    this.spinBannerText = this.text(-w / 2 + 64, 10, '', { font: 'mono', size: 10, color: css.ink, spacing: 1 }).setOrigin(0, 0.5);
+    this.spinBannerText = this.text(-w / 2 + 64, 10, '', { font: 'mono', size: 12, color: css.ink, spacing: 0.6 }).setOrigin(0, 0.5);
     // A big chevron says "tap me"; the text rows keep clear of it.
     const go = this.text(w / 2 - 20, 0, '›', { size: 34, color: '#ffd21f' }).setOrigin(0.5);
     const hit = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
@@ -1927,6 +2030,26 @@ export class UIScene extends Phaser.Scene {
     return '';
   }
 
+  /**
+   * Where banners (missions, achievements, records) may show. Simplest rule
+   * that keeps every screen's controls free: on the menu a banner drops below
+   * the icon row (y = 64 + safe area); on screens with a top bar and tabs
+   * (levels, Records, Daily), in the REACTOR, in HOW TO PLAY and the tip
+   * cards, under an intro card or tour, and on a death or clear card whose top
+   * the banner would land on (small phones) it waits, and shows on the next
+   * screen that has room (usually the menu). In a run banners are compact
+   * and sit under the HUD (see NotifyBanner).
+   */
+  private syncBanner() {
+    const bar = this.mode === 'menu';
+    this.banner.setBar(bar);
+    const edge = this.banner.bottomEdge(bar) + 8;
+    const onCard =
+      (this.mode === 'dead' && this.overBox.y < edge) || (this.mode === 'clear' && this.clearScreen.top < edge);
+    const busy = this.mode === 'skins' || this.mode === 'howto' || this.mode === 'select' || this.mode === 'records' || this.mode === 'daily';
+    this.banner.setPaused(busy || this.coach.active || onCard);
+  }
+
   // --- Per-frame animation ---------------------------------------------------
 
   update(time: number) {
@@ -1956,7 +2079,7 @@ export class UIScene extends Phaser.Scene {
 
     if (this.mode === 'select') this.select.update(time);
     if (this.mode === 'skins') this.shop.update(time);
-    this.banner.setPaused((this.mode === 'skins' && this.shop.revealing) || this.coach.active);
+    this.syncBanner();
     this.coach.update(time);
     if (this.mode === 'daily') this.daily.update(time);
     if (this.mode === 'records') this.records.update(time);

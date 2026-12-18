@@ -61,7 +61,7 @@ export class RecordsScreen {
   private detailY = 0;
 
   constructor(scene: Phaser.Scene, handlers: { back: () => void }) {
-    const caption = (str = '') => makeText(scene, 0, 0, str, { font: 'mono', size: 11, color: CAPTION, spacing: 1.6 });
+    const caption = (str = '') => makeText(scene, 0, 0, str, { font: 'mono', size: 12, color: CAPTION, spacing: 1.4 });
     this.bar = new TopBar(scene, 'RECORDS', handlers.back);
 
     this.tabs = scene.add.graphics();
@@ -154,8 +154,9 @@ export class RecordsScreen {
     const tw = (W - 8) / 2;
     this.tabStats.setPosition(left + tw / 2, 67);
     this.tabAch.setPosition(-left - tw / 2, 67);
-    this.tabHitStats.setPosition(left + tw / 2, 67).setSize(tw, 40);
-    this.tabHitAch.setPosition(-left - tw / 2, 67).setSize(tw, 40);
+    // (48 dp tall, from the tab's top edge down: the back button above ends at y 46.)
+    this.tabHitStats.setPosition(left + tw / 2, 71).setSize(tw, 48);
+    this.tabHitAch.setPosition(-left - tw / 2, 71).setSize(tw, 48);
 
     // Stats page: survival card, then the lifetime grid.
     let y = 100;
@@ -211,13 +212,16 @@ export class RecordsScreen {
     const g = this.tabs.clear();
     const drawTab = (x: number, on: boolean) => {
       g.fillStyle(on ? palette.cyan : 0x0a0f18, on ? 0.14 : 0.9).fillRoundedRect(x, 50, tw, 34, 17);
-      g.lineStyle(1.5, on ? palette.cyan : 0x2a3644, 1).strokeRoundedRect(x, 50, tw, 34, 17);
+      g.lineStyle(1.5, on ? palette.cyan : 0x566a7c, 1).strokeRoundedRect(x, 50, tw, 34, 17);
     };
     drawTab(left, this.tab === 'stats');
     drawTab(left + tw + 8, this.tab === 'achievements');
     this.tabStats.setColor(this.tab === 'stats' ? css.cyan : CAPTION);
     this.tabAch.setColor(this.tab === 'achievements' ? css.cyan : CAPTION);
     setIfChanged(this.tabAch, `ACHIEVEMENTS ${progress.achievements.count}/${ACHIEVEMENTS.length}`);
+    // A narrow phone: the tab's label drops to 12 px with no extra letter spacing so it fits its half.
+    const narrow = (this.width - 8) / 2 < 160;
+    this.tabAch.setFontSize(narrow ? 12 : 13).setLetterSpacing(narrow ? 0 : 0.6);
 
     this.stats.setVisible(this.tab === 'stats');
     this.ach.setVisible(this.tab === 'achievements');
@@ -235,7 +239,7 @@ export class RecordsScreen {
     const best = progress.survivalBest();
     setIfChanged(this.survBest, best > 0 ? `${best.toFixed(1)} M` : '—');
     const daily = progress.daily.run().bestEver;
-    setIfChanged(this.dailyBest, daily.m > 0 ? `DAILY BEST ${daily.m.toFixed(0)} M` : 'NO DAILY RUN YET');
+    setIfChanged(this.dailyBest, daily.m > 0 ? `DAILY BEST ${daily.m.toFixed(0)} M` : 'NO DAILY YET');
     const top = progress.survivalTop();
     this.topRows.forEach((t, i) => {
       const r = top[i];
@@ -287,7 +291,7 @@ export class RecordsScreen {
       } else {
         g.fillStyle(0x0a0f18, 0.9).fillRoundedRect(-s / 2, -s / 2, s, s, r);
         g.lineStyle(1, 0x1c2733, 1).strokeRoundedRect(-s / 2, -s / 2, s, s, r);
-        drawGlyph(g, a.def.glyph, 0, 0, s * 0.24, 0x2a3644);
+        drawGlyph(g, a.def.glyph, 0, 0, s * 0.24, 0x566a7c);
         drawGlyph(g, 'lock', s / 2 - 11, s / 2 - 12, 5, 0x4a5a6a);
         if (a.progress && a.progress[0] > 0) {
           // A thin progress line along the bottom edge.

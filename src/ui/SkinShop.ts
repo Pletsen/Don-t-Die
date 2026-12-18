@@ -9,15 +9,15 @@ import { abilityFor } from '../game/abilities';
 import { sfx } from '../audio/Sfx';
 import { skinVoices } from '../audio/skinVoices';
 import { TEX, DUCK_RES } from '../fx/textures';
-import { makeButton, makeText, type Button } from './widgets';
+import { GLOW_PAD, makeButton, makeText, type Button } from './widgets';
 import { BAY, Q, SHOP_TEX, TILE_IN, TILE_TEX, ensureShopTextures, safeBottom } from './shopTextures';
 import { shopSfx } from './shopSfx';
 import { CREAK, QuackReactor, STAGE_IN, TEASE_CHANCE, crossed, makePlan, overloadAt, type Plan } from './QuackReactor';
 import { PRIZE_Y, ReactorReveal } from './ReactorReveal';
 
-/** The collection: 50 skins in 5 tidy rows of 10. */
-const COLS = 10;
-const GAP = 5;
+/** The collection: 50 skins in 7 rows of 8 (tiles ~42 px, each with a ~48 px tap cell: 10 columns left 37 px). */
+const COLS = 8;
+const GAP = 4;
 /** Ducks in a duplicate's shower (only the look: the refund itself is REFUND[rarity]). */
 const DUPE_DUCKS: Record<Rarity, number> = { common: 6, rare: 9, epic: 12, legendary: 16 };
 /** Reveals the player has watched to the end; after SKIP_AFTER of them a tap skips to the crack. */
@@ -68,14 +68,18 @@ export class SkinShop {
 
   private reactor: QuackReactor;
   private pull: Button;
+  private pullLabel = '';
   private freePull: Button;
   private odds: Phaser.GameObjects.Text[] = [];
   private rule: Phaser.GameObjects.Text;
   private message: Phaser.GameObjects.Text;
+  private rulePages: string[] = [];
+  private rulePage = -1;
   private skipZone: Phaser.GameObjects.Zone;
 
   private collectionLabel: Phaser.GameObjects.Text;
   private rarityCounts: Phaser.GameObjects.Text[] = [];
+  private shortLabel = false;
   private rarityDots: Phaser.GameObjects.Graphics;
   private tiles: Tile[] = [];
   private infoTitle: Phaser.GameObjects.Text;
@@ -151,7 +155,7 @@ export class SkinShop {
   ) {
     ensureShopTextures(scene);
     const add = scene.add;
-    this.logoTop = makeText(scene, 0, 0, 'QUACK', { size: 11, color: '#ffd21f', spacing: 7 }).setOrigin(0.5, 0);
+    this.logoTop = makeText(scene, 0, 0, 'QUACK', { size: 12.5, color: '#ffd21f', spacing: 7 }).setOrigin(0.5, 0);
     this.title = makeText(scene, 0, 0, 'REACTOR', { size: 21, spacing: 2, glow: css.magenta }).setOrigin(0.5);
     this.back = makeButton(scene, {
       label: 'BACK',
@@ -167,7 +171,7 @@ export class SkinShop {
     this.chip = add.image(0, 0, SHOP_TEX.chip).setScale(1 / Q);
     this.balanceIcon = add.image(0, 0, TEX.duck).setScale(0.26 / DUCK_RES);
     this.balance = makeText(scene, 0, 0, '0', { font: 'mono', size: 15, weight: '700', color: '#ffd21f' }).setOrigin(1, 0.5);
-    this.freeNote = makeText(scene, 0, 0, '', { font: 'mono', size: 10, weight: '700', color: '#ffd21f', spacing: 1 }).setOrigin(0.5, 0);
+    this.freeNote = makeText(scene, 0, 0, '', { font: 'mono', size: 12.5, weight: '700', color: '#ffd21f', spacing: 1 }).setOrigin(0.5, 0);
 
     // --- Reactor ----------------------------------------------------------
     this.reactor = new QuackReactor(scene);
@@ -177,24 +181,24 @@ export class SkinShop {
     for (const r of RARITY_ORDER) {
       const t = makeText(scene, 0, 0, `${RARITIES[r].label} ${Math.round(RARITIES[r].chance * 100)}%`, {
         font: 'mono',
-        size: 10,
+        size: 13,
         weight: '700',
         color: RARITIES[r].css,
-        spacing: 0.5,
+        spacing: 0.3,
       }).setOrigin(0, 0.5);
       t.setData('x', ox);
       ox += t.width + 14;
       this.odds.push(t);
     }
     this.odds.forEach((t) => t.setData('x', (t.getData('x') as number) - (ox - 14) / 2));
-    this.rule = makeText(scene, 0, 0, '', { font: 'mono', size: 10, color: '#8fa3b5', spacing: 0.3 }).setOrigin(0.5);
-    this.message = makeText(scene, 0, 0, '', { font: 'mono', size: 11, weight: '700', color: css.magenta, spacing: 1 }).setOrigin(0.5).setAlpha(0);
+    this.rule = makeText(scene, 0, 0, '', { font: 'mono', size: 12.5, color: '#8fa3b5', spacing: 0 }).setOrigin(0.5, 0).setAlign('center').setLineSpacing(2);
+    this.message = makeText(scene, 0, 0, '', { font: 'mono', size: 12.5, weight: '700', color: css.magenta, spacing: 1 }).setOrigin(0.5).setAlpha(0);
 
     // --- Collection -------------------------------------------------------
-    this.collectionLabel = makeText(scene, 0, 0, '', { font: 'mono', size: 11, weight: '700', color: css.ink, spacing: 1.5 }).setOrigin(0, 0.5);
+    this.collectionLabel = makeText(scene, 0, 0, '', { font: 'mono', size: 12.5, weight: '700', color: css.ink, spacing: 1 }).setOrigin(0, 0.5);
     this.rarityDots = add.graphics();
     for (const r of RARITY_ORDER) {
-      this.rarityCounts.push(makeText(scene, 0, 0, '', { font: 'mono', size: 10, weight: '700', color: RARITIES[r].css }).setOrigin(1, 0.5));
+      this.rarityCounts.push(makeText(scene, 0, 0, '', { font: 'mono', size: 13, weight: '700', color: RARITIES[r].css }).setOrigin(1, 0.5));
     }
     for (const skin of SKINS) {
       const worn = add.image(0, 0, SHOP_TEX.tileWorn).setVisible(false);
@@ -208,7 +212,7 @@ export class SkinShop {
       this.tiles.push({ skin, root, worn, frame, sil, img, sticker, hit, look: '' });
     }
     this.infoTitle = makeText(scene, 0, 0, '', { size: 15, spacing: 1 }).setOrigin(0.5, 0);
-    this.infoBody = makeText(scene, 0, 0, '', { size: 12, color: css.ink, spacing: 0.3 }).setOrigin(0.5, 0).setAlign('center').setLineSpacing(3);
+    this.infoBody = makeText(scene, 0, 0, '', { size: 12.5, color: css.ink, spacing: 0.3 }).setOrigin(0.5, 0).setAlign('center').setLineSpacing(3);
 
     // While a show runs, a tap below the header skips it (once allowed).
     this.skipZone = add.zone(0, 2040, 4000, 4000).setInteractive();
@@ -232,9 +236,9 @@ export class SkinShop {
       .setLineSpacing(2)
       .setWordWrapWidth(300);
     this.refundText = makeText(scene, 0, PRIZE_Y, '', { size: 34, color: '#ffd21f', glow: '#ff9a2e' }).setOrigin(0.5);
-    this.skipHint = makeText(scene, 0, 0, 'TAP TO SKIP', { font: 'mono', size: 10, weight: '700', color: css.inkDim, spacing: 2 }).setOrigin(0.5);
+    this.skipHint = makeText(scene, 0, 0, 'TAP TO SKIP', { font: 'mono', size: 12, weight: '700', color: css.inkDim, spacing: 2 }).setOrigin(0.5);
     this.stageCount = makeText(scene, 0, 0, '', { font: 'mono', size: 44, weight: '700', color: '#ffd21f', glow: '#ff9a2e' }).setOrigin(0.5);
-    this.stageLabel = makeText(scene, 0, 0, '', { font: 'mono', size: 11, weight: '700', color: css.inkDim, spacing: 3 }).setOrigin(0.5);
+    this.stageLabel = makeText(scene, 0, 0, '', { font: 'mono', size: 12, weight: '700', color: css.inkDim, spacing: 3 }).setOrigin(0.5);
     this.revealEquip = makeButton(scene, { label: 'WEAR IT', width: 150, onPress: () => this.pressCard('wear') });
     this.revealOk = makeButton(scene, { label: 'NICE', width: 110, style: 'ghost', onPress: () => this.pressCard('ok') });
     this.revealAgain = makeButton(scene, {
@@ -306,47 +310,58 @@ export class SkinShop {
     const left = -width / 2;
     let y = 0;
     this.back.setPosition(left + 42, y + 17);
-    this.logoTop.setPosition(0, y - 1);
-    this.title.setPosition(0, y + 23);
+    // The title sits between BACK and the duck counter; on a narrow phone it moves to the gap's middle and shrinks to fit.
+    const gapL = left + 84 + 6;
+    const gapR = -left - 52 - this.chip.displayWidth / 2 - 6;
+    const tScale = Math.min(1, (gapR - gapL) / Math.max(1, this.title.width - GLOW_PAD * 2));
+    this.title.setScale(tScale).setPosition(Math.min(0, (gapL + gapR) / 2), y + 23);
+    this.logoTop.setPosition(this.title.x, y - 1);
     this.chip.setPosition(-left - 52, y + 17);
     this.balance.setPosition(-left - 12, y + 17);
     this.freeNote.setPosition(-left - 52, y + 36);
-    y += 48;
+    y += 46;
 
     // The grid may use a little more of the width than the rest.
-    const gridRoom = Math.min(w - 24, 380);
+    const gridRoom = Math.min(w - 16, 400);
     const s = Math.floor((gridRoom - (COLS - 1) * GAP) / COLS);
     const gridH = Math.ceil(this.tiles.length / COLS) * (s + GAP);
     const avail = h - top - 10 - safeBottom();
     // The bay is a little wider than the rest and as big as the screen allows:
     // up to the full width, but on short phones no taller than it used to be
     // (BAY_MIN_H), so the collection doesn't shrink for it.
-    const rest = 48 + 32 + 40 + 17 + 24 + 16 + gridH + 6 + 82;
+    const rest = 46 + 26 + 40 + 17 + 40 + 16 + gridH + 6 + 60;
     const fitW = Math.min(1.06, (w - 16) / BAY.W);
     const bayScale = Math.max(Math.min(fitW, BAY_MIN_H / BAY.H), Math.min(fitW, (avail - rest) / BAY.H));
     this.bayScale = bayScale;
     this.bayY = y + (BAY.H / 2) * bayScale;
     if (!this.staged) this.reactor.root.setScale(bayScale).setPosition(0, this.bayY);
-    y += BAY.H * bayScale + 32;
+    y += BAY.H * bayScale + 26;
     this.pull.setPosition(0, y);
     this.freePull.setPosition(0, y);
     y += 40;
     for (const t of this.odds) t.setPosition(t.getData('x') as number, y);
     y += 17;
-    this.rule.setPosition(0, y);
+    // The rule line may run to two lines (the guarantees): it hangs from y - 8, one line sits where a centred one did.
+    this.rule.setPosition(0, y - 8);
     this.message.setPosition(0, y);
-    y += 24;
+    y += 40;
 
     this.collectionLabel.setPosition(left, y);
     let cx = -left;
+    let countsLeft = cx;
     const dots = this.rarityDots.clear();
     for (let i = RARITY_ORDER.length - 1; i >= 0; i--) {
       const t = this.rarityCounts[i];
       t.setText(this.countLabel(RARITY_ORDER[i]));
       t.setPosition(cx, y);
       dots.fillStyle(RARITIES[RARITY_ORDER[i]].color, 1).fillCircle(cx - t.width - 6, y, 3);
+      countsLeft = cx - t.width - 12;
       cx -= t.width + 20;
     }
+    // On a narrow phone the word COLLECTION would run into the counts: then it's just "2/50".
+    const [own, all] = gacha.ownedAll();
+    this.collectionLabel.setText(`COLLECTION  ${own}/${all}`);
+    this.shortLabel = this.collectionLabel.width > countsLeft - left - 10;
     y += 16;
     const gridW = COLS * s + (COLS - 1) * GAP;
     const gx = -gridW / 2;
@@ -366,10 +381,14 @@ export class SkinShop {
     y += gridH + 6;
     this.infoTitle.setPosition(0, y);
     this.infoBody.setPosition(0, y + 22).setWordWrapWidth(width - 10);
-    y += 82;
+    y += 60;
 
     const scale = Math.min(1, avail / y);
     this.root.setScale(scale).setPosition(w / 2, top + Math.max(0, (avail - y * scale) / 2));
+    // BACK is drawn 84x34; its tap zone is 48 dp tall on screen however far the page is scaled.
+    this.back.setHit(84, 48 / scale);
+    // The bay's small labels stay 12 px on the glass however small the bay is drawn (up to 20 % bigger).
+    this.reactor.setTextScale(Math.round(Math.min(1.2, Math.max(1, 1 / (this.bayScale * scale))) * 100) / 100);
 
     // The reveal fills the screen and is centred on it, whatever the root's scale.
     // Its units are screen pixels, unless the screen is too short for the
@@ -402,13 +421,24 @@ export class SkinShop {
     this.freePull.setVisible(useFree && this.pageShown);
     this.pull.setVisible(!useFree && this.pageShown);
     if (useFree) this.freePull.setLabel(free > 1 ? `FREE CHARGE  ·  ${free} LEFT` : 'FREE CHARGE');
-    this.pull.setAlpha(save.ducks >= SPIN_COST || this.phase !== 'idle' ? 1 : 0.5);
+    // Too few ducks: the dimmed button says how many are missing instead of the price.
+    const missing = SPIN_COST - save.ducks;
+    const short = missing > 0 && this.phase === 'idle';
+    const pullLabel = short ? `NEED ${missing} MORE ${missing === 1 ? 'DUCK' : 'DUCKS'}` : `CHARGE  ·  ${SPIN_COST} DUCKS`;
+    if (pullLabel !== this.pullLabel) {
+      this.pullLabel = pullLabel;
+      this.pull.setLabel(pullLabel);
+    }
+    this.pull.setAlpha(short ? 0.55 : 1);
     if (this.phase === 'idle') this.setRule();
     if (this.hold) return;
     this.reactor.setPity(gacha.epicIn(), gacha.legendaryIn());
 
     const [owned, total] = gacha.ownedAll();
-    setText(this.collectionLabel, owned === total ? `COMPLETE!  ${owned}/${total}` : `COLLECTION  ${owned}/${total}`);
+    setText(
+      this.collectionLabel,
+      owned === total ? `COMPLETE!  ${owned}/${total}` : this.shortLabel ? `${owned}/${total}` : `COLLECTION  ${owned}/${total}`,
+    );
     RARITY_ORDER.forEach((r, i) => setText(this.rarityCounts[i], this.countLabel(r)));
 
     let anyNew = false;
@@ -434,11 +464,30 @@ export class SkinShop {
     this.showInfo(this.selected ?? save.skin);
   }
 
-  /** The line under the odds: the first-charge promise, or the no-repeats rule. */
+  /**
+   * The line under the odds. It alternates between the rule that matters now
+   * (the first-charge promise, or "no repeats") and the pity guarantees in
+   * plain words ("GUARANTEED WITHIN 15: EPIC OR BETTER").
+   */
   private setRule() {
     const first = gacha.stats.spins === 0;
-    setText(this.rule, first ? 'YOUR FIRST CHARGE IS RARE OR BETTER!' : 'NO REPEATS UNTIL A RARITY IS COMPLETE');
-    this.rule.setColor(first ? RARITIES.rare.css : '#8fa3b5');
+    const within = (n: number) => (n <= 1 ? 'NEXT CHARGE' : `WITHIN ${n}`);
+    this.rulePages = [
+      first ? 'YOUR FIRST CHARGE IS RARE OR BETTER!' : 'NO REPEATS UNTIL A RARITY IS COMPLETE',
+      `GUARANTEED ${within(gacha.epicIn())}: EPIC OR BETTER\nGUARANTEED ${within(gacha.legendaryIn())}: LEGENDARY`,
+    ];
+    this.rulePage = -1;
+    this.rotateRule(this.lastTime < 0 ? 0 : this.lastTime);
+  }
+
+  /** Show the page of the rule line that belongs to this moment (they swap every few seconds). */
+  private rotateRule(time: number) {
+    if (this.phase !== 'idle' || !this.rulePages.length) return;
+    const page = Math.floor(time / 3800) % this.rulePages.length;
+    if (page === this.rulePage) return;
+    this.rulePage = page;
+    setText(this.rule, this.rulePages[page]);
+    this.rule.setColor(page === 0 && gacha.stats.spins === 0 ? RARITIES.rare.css : '#8fa3b5');
   }
 
   private syncStickerTween(on: boolean) {
@@ -646,6 +695,7 @@ export class SkinShop {
     const gap = this.lastTime < 0 ? 16.7 : time - this.lastTime;
     const dt = Math.max(0, Math.min(50, gap));
     this.lastTime = time;
+    if (this.rule.alpha >= 1) this.rotateRule(time);
     // A show or card with no reveal on screen can't be seen or closed: put the reactor back.
     if (this.phase !== 'idle' && !this.reveal.visible) this.closeReveal('ok');
     const p = this.plan;

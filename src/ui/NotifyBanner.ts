@@ -13,6 +13,8 @@ const H_COMPACT = 44;
 const HOLD = 2200;
 /** Shorter holds while more banners are waiting. */
 const HOLD_BUSY = 1500;
+/** How far a banner drops on screens with a top bar (the bar is ~56 px tall). */
+const BAR_DROP = 56;
 
 /**
  * Banners that slide down from the top (below the notch): mission done,
@@ -48,7 +50,7 @@ export class NotifyBanner {
     this.icon = scene.add.graphics();
     this.duck = scene.add.image(0, 0, TEX.duck).setScale(0.3 / DUCK_RES);
     this.title = makeText(scene, 0, 0, '', { size: 16, spacing: 1 }).setOrigin(0, 0.5);
-    this.subtitle = makeText(scene, 0, 0, '', { font: 'mono', size: 11, color: CAPTION, spacing: 1 }).setOrigin(0, 0.5);
+    this.subtitle = makeText(scene, 0, 0, '', { font: 'mono', size: 12, color: CAPTION, spacing: 0.8 }).setOrigin(0, 0.5);
     this.amount = makeText(scene, 0, 0, '', { font: 'mono', size: 17, weight: '700', color: GOLD_CSS }).setOrigin(1, 0.5);
     this.hit = scene.add.zone(0, 0, 10, 10);
     this.hit.on('pointerdown', () => this.dismiss());
@@ -172,10 +174,33 @@ export class NotifyBanner {
     this.dismiss();
   }
 
+  /**
+   * Screens with a top bar (the menu's icon row, the level map's tabs and BACK,
+   * Records, Daily) keep it clear: the banner drops below it, to about
+   * y = 64 + safe area. Screens that hold their banners back instead (REACTOR,
+   * HOW TO PLAY, a death or clear card the banner would sit on) are handled by
+   * `setPaused`; nothing else decides where a banner goes.
+   */
+  setBar(on: boolean) {
+    if (on === this.bar) return;
+    this.bar = on;
+    if (!this.showing) return;
+    this.scene.tweens.killTweensOf(this.root);
+    this.scene.tweens.add({ targets: this.root, y: this.restY(), duration: 180, ease: 'Cubic.easeOut' });
+  }
+
+  private bar = false;
+
   private restY() {
     // In a run, sit under the HUD's distance readout and the combo badge
     // (centred at top + 76, 34 high), so the two never overlap.
-    return this.inRun ? this.top + 110 + H_COMPACT / 2 : this.top + H / 2;
+    if (this.inRun) return this.top + 110 + H_COMPACT / 2;
+    return (this.bar ? this.top + BAR_DROP : this.top) + H / 2;
+  }
+
+  /** Where the banner's bottom edge is when it sits at rest outside a run (for cards that must stay uncovered). */
+  bottomEdge(bar: boolean) {
+    return (bar ? this.top + BAR_DROP : this.top) + H;
   }
 
   private next() {
@@ -255,7 +280,13 @@ export class NotifyBanner {
     }
     // Keep long subtitles inside the plate.
     const room = (hasDucks ? this.duck.x - 18 : w / 2 - 16) - tx;
-    if (sub) this.subtitle.setScale(Math.min(1, room / Math.max(1, this.subtitle.width)), 1);
+    if (sub) {
+      // A long subtitle wraps to a second line instead of being squeezed below 12 px.
+      this.subtitle.setScale(1).setWordWrapWidth(room);
+      const two = this.subtitle.getWrappedText().length > 1;
+      this.title.setY(two ? -19 : -10);
+      this.subtitle.setY(two ? 9 : 12);
+    }
     this.title.setScale(Math.min(1, room / Math.max(1, this.title.width)), 1);
 
     this.hit.setSize(w, h);

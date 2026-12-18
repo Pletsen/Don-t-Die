@@ -48,7 +48,7 @@ export class GhostView {
     this.halo = scene.add.image(0, 0, TEX.glow).setBlendMode(Phaser.BlendModes.ADD).setTint(COLOR).setScale((radius * 3.4) / 128).setAlpha(0.16).setDepth(DEPTH).setVisible(false);
     this.ball = scene.add.image(0, 0, TEX.orb).setTint(COLOR).setScale((radius * 2.1) / 96).setAlpha(ALPHA).setDepth(DEPTH).setVisible(false);
     this.label = scene.add
-      .text(0, 0, 'BEST', { fontFamily: fonts.mono, fontStyle: '700', fontSize: '10px', color: '#cfefff', resolution: 2 })
+      .text(0, 0, 'BEST', { fontFamily: fonts.mono, fontStyle: '700', fontSize: '12px', color: '#cfefff', resolution: 2 })
       .setOrigin(0.5, 1)
       .setLetterSpacing(2)
       .setDepth(DEPTH)

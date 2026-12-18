@@ -21,6 +21,9 @@ export class ClearScreen {
   private hint: Phaser.GameObjects.Text;
   private ducksLine: Phaser.GameObjects.Text;
   private rewards: Phaser.GameObjects.Text;
+  /** "+4 DUCKS FOR THE CLEAR": the rewards' sum, with a duck in front. */
+  private rewardSum: Phaser.GameObjects.Text;
+  private rewardDuck: Phaser.GameObjects.Image;
   private next: Button;
   private retry: Button;
   private levels: Button;
@@ -62,7 +65,9 @@ export class ClearScreen {
       .setDepth(60);
     this.stats = makeText(scene, 0, 0, '', { font: 'mono', size: 13, color: css.inkDim, spacing: 1.5 }).setOrigin(0.5);
     this.hint = makeText(scene, 0, 0, '', { size: 13, color: css.inkDim, spacing: 1.2 }).setOrigin(0.5);
-    this.rewards = makeText(scene, 0, 0, '', { font: 'mono', size: 11, weight: '700', color: '#ffd21f', spacing: 1 }).setOrigin(0.5);
+    this.rewards = makeText(scene, 0, 0, '', { font: 'mono', size: 12, weight: '700', color: '#ffd21f', spacing: 1 }).setOrigin(0.5);
+    this.rewardSum = makeText(scene, 0, 0, '', { font: 'mono', size: 13, weight: '700', color: '#ffd21f', spacing: 1 }).setOrigin(0, 0.5);
+    this.rewardDuck = scene.add.image(0, 0, TEX.duck).setScale(0.26 / DUCK_RES);
     this.ducksLine = makeText(scene, 0, 0, '', { font: 'mono', size: 13, weight: '700', color: '#ffd21f', spacing: 1.2 }).setOrigin(0.5);
     this.next = makeButton(scene, { label: 'NEXT LEVEL', icon: 'play', width: 280, height: 56, onPress: handlers.next });
     this.retry = makeButton(scene, { label: 'RETRY', icon: 'retry', width: 92, style: 'ghost', onPress: handlers.retry });
@@ -80,6 +85,8 @@ export class ClearScreen {
       this.hint,
       this.ducksLine,
       this.rewards,
+      this.rewardDuck,
+      this.rewardSum,
       this.next,
       this.retry,
       this.levels,
@@ -91,9 +98,10 @@ export class ClearScreen {
 
   layout(w: number, h: number) {
     const cx = w / 2;
+    this.cx = cx;
     const oy = h * 0.34;
     const pw = Math.min(w - 24, 340);
-    this.box = { x: cx - pw / 2, y: oy - 92, w: pw, h: 436 };
+    this.box = { x: cx - pw / 2, y: oy - 92, w: pw, h: 452 };
     this.share.setPosition(cx + pw / 2 - 30, oy - 92 + 30);
     this.drawPlate();
     this.label.setPosition(cx, oy - 58);
@@ -104,10 +112,28 @@ export class ClearScreen {
     this.hint.setPosition(cx, oy + 148);
     this.ducksLine.setPosition(cx, oy + 172);
     this.rewards.setPosition(cx, oy + 194);
-    this.next.setPosition(cx, oy + 244);
-    this.retry.setPosition(cx - 98, oy + 306);
-    this.levels.setPosition(cx, oy + 306);
-    this.menu.setPosition(cx + 98, oy + 306);
+    this.rewardY = oy + 214;
+    this.placeRewardSum();
+    this.next.setPosition(cx, oy + 260);
+    this.retry.setPosition(cx - 98, oy + 322);
+    this.levels.setPosition(cx, oy + 322);
+    this.menu.setPosition(cx + 98, oy + 322);
+  }
+
+  private cx = 0;
+  private rewardY = 0;
+
+  /** Centre the duck + sum pair under the rewards line. */
+  private placeRewardSum() {
+    const gap = 8;
+    const total = 16 + gap + this.rewardSum.width;
+    this.rewardDuck.setPosition(this.cx - total / 2 + 8, this.rewardY);
+    this.rewardSum.setPosition(this.cx - total / 2 + 16 + gap, this.rewardY);
+  }
+
+  /** Top edge of the card. */
+  get top() {
+    return this.box.y;
   }
 
   /** Bottom edge of the card, for things that sit below it. */
@@ -186,9 +212,17 @@ export class ClearScreen {
     }
   }
 
-  show(d: ClearData, rewards = '') {
-    this.rewards.setText(rewards).setAlpha(0);
-    if (rewards) this.scene.tweens.add({ targets: this.rewards, alpha: 1, delay: 700 + d.stars * 300, duration: 300 });
+  /** `rewards`: what this clear paid (first clear, new stars ...), each in ducks. */
+  show(d: ClearData, rewards: { label: string; ducks: number }[] = []) {
+    this.rewards.setText(rewards.map((r) => `${r.label} +${r.ducks}`).join('  ·  ')).setAlpha(0);
+    // The sum, with a duck: "FIRST CLEAR +1 · 3 NEW STARS +3" alone never said what the numbers count.
+    const sum = rewards.reduce((a, r) => a + r.ducks, 0);
+    this.rewardSum.setText(sum > 0 ? `+${sum} ${sum === 1 ? 'DUCK' : 'DUCKS'} FOR THE CLEAR` : '');
+    this.placeRewardSum();
+    const shown = [this.rewards, this.rewardSum, this.rewardDuck];
+    shown.forEach((o) => o.setAlpha(0));
+    this.rewardDuck.setVisible(sum > 0);
+    if (sum > 0) this.scene.tweens.add({ targets: shown, alpha: 1, delay: 700 + d.stars * 300, duration: 300 });
     const level = levelById(d.level)!;
     const color = WORLDS[level.world].color;
     const last = d.level === lastOfSet(d.level);
@@ -214,7 +248,7 @@ export class ClearScreen {
     // FLAWLESS waits for the third star to land.
     this.hint.setAlpha(d.stars === 3 && d.previousStars < 3 ? 0 : 1);
     this.starSlots.clear();
-    for (let i = 0; i < 3; i++) drawStar(this.starSlots, (i - 1) * STAR_GAP, 0, STAR_R, 0x2a3644, true);
+    for (let i = 0; i < 3; i++) drawStar(this.starSlots, (i - 1) * STAR_GAP, 0, STAR_R, 0x6a7f92, true);
 
     this.root.setVisible(true).setAlpha(0);
     this.scene.tweens.add({ targets: this.root, alpha: 1, duration: 250 });
