@@ -49,6 +49,8 @@ const LEVEL_TIPS: Record<number, number> = {
 const TIPS_KEY = 'dontdie_tips_seen';
 /** The one-time "your skins live in the REACTOR" bubble on the menu. */
 const REACTOR_TIP_KEY = 'dontdie_tip_reactor';
+/** The one-time "HIT THE MIDDLE = PERFECT" hint over the first corner of EASY 2. */
+const PERFECT_HINT_KEY = 'dontdie_hint_perfect';
 /** Saves from before EASY existed hear about it once. */
 const EASY_NEWS_KEY = 'dontdie_news_easy';
 /** One-time intro cards and the menu tour. */
@@ -79,6 +81,9 @@ export class UIScene extends Phaser.Scene {
   private progress!: Phaser.GameObjects.Graphics;
   private comboText!: Phaser.GameObjects.Text;
   private comboBadge!: Phaser.GameObjects.Graphics;
+  private perfectHint!: Phaser.GameObjects.Container;
+  /** EASY 2 is on and its PERFECT hint hasn't been shown yet. */
+  private perfectHintDue = false;
   private musicBtn!: IconButton;
   private soundBtn!: IconButton;
   private fxBtn!: IconButton;
@@ -390,6 +395,14 @@ export class UIScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setAlpha(0);
 
+    // A short, non-blocking hint (see maybePerfectHint): a dark pill with one line.
+    const hintText = this.text(0, 0, 'HIT THE MIDDLE = PERFECT', { size: 14, color: css.cyan, spacing: 1.5 }).setOrigin(0.5);
+    const hintBg = this.add.graphics();
+    const hw = hintText.width + 36;
+    hintBg.fillStyle(0x05070a, 0.78).fillRoundedRect(-hw / 2, -17, hw, 34, 17);
+    hintBg.lineStyle(1.5, palette.cyan, 0.8).strokeRoundedRect(-hw / 2, -17, hw, 34, 17);
+    this.perfectHint = this.add.container(0, 0, [hintBg, hintText]).setAlpha(0);
+
     this.hud = this.add.container(0, 0, [
       this.progress,
       this.distLabel,
@@ -399,6 +412,7 @@ export class UIScene extends Phaser.Scene {
       this.rightValue,
       this.comboBadge,
       this.comboText,
+      this.perfectHint,
     ]);
     this.hud.setVisible(false);
   }
@@ -862,6 +876,7 @@ export class UIScene extends Phaser.Scene {
     this.pausePlate.lineStyle(1.5, 0x1c2a3a, 1).strokeRoundedRect(-160, -150, 320, 310, 24);
     this.comboText.setPosition(w / 2, top + 76);
     this.comboBadge.setPosition(w / 2, top + 76);
+    this.perfectHint.setPosition(w / 2, top + 118);
     this.abilityPill?.setPosition(w / 2, h - 40);
 
     const titleSize = Phaser.Math.Clamp(w * 0.17, 48, 100);
@@ -1282,7 +1297,26 @@ export class UIScene extends Phaser.Scene {
       this.rightLabel.setText('BEST');
       this.rightValue.setText(`${save.best.toFixed(1)} M`).clearTint();
     }
+    // The first run of EASY 2 gets a short PERFECT hint at its first corner.
+    this.perfectHintDue = !!level && setOf(level.id) === 'easy' && levelNumber(level.id) === 2 && !readJSON<boolean>(PERFECT_HINT_KEY, false);
+    this.tweens.killTweensOf(this.perfectHint);
+    this.perfectHint.setAlpha(0);
     this.onHud(d, true);
+  }
+
+  /**
+   * "HIT THE MIDDLE = PERFECT" on EASY 2, once, as the ball nears its first
+   * corner. The tip card before the level stays as it is; this just says it
+   * again where it matters, without stopping the run. (First corners come at
+   * about 12 m on the EASY levels.)
+   */
+  private maybePerfectHint(meters: number) {
+    if (!this.perfectHintDue || meters < 6) return;
+    this.perfectHintDue = false;
+    writeJSON(PERFECT_HINT_KEY, true);
+    this.perfectHint.setScale(0.8);
+    this.tweens.add({ targets: this.perfectHint, alpha: 1, scale: 1, duration: 220, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: this.perfectHint, alpha: 0, delay: 3200, duration: 400 });
   }
 
   private lastHud: HudData = { meters: 0, seconds: 0, goal: null };
@@ -1296,6 +1330,7 @@ export class UIScene extends Phaser.Scene {
    */
   private onHud(d: HudData, force = false) {
     this.lastHud = d;
+    this.maybePerfectHint(d.meters);
     const now = this.time.now;
     if (!force && now - this.lastHudDraw < 33) return;
     this.lastHudDraw = now;
