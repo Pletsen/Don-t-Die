@@ -4,7 +4,7 @@ import { readJSON, writeJSON } from './persist';
 import { ALL_LEVELS, LEVELS, levelById, levelNumber, setOf } from './levels';
 import { Missions, newMissionsData, type MissionCtx, type MissionsData } from './missions';
 import { Achievements, type AchCtx } from './achievements';
-import { Daily, DAILY_MILESTONES, dailyModifier, dayKey, dayNumber, newDailyData, todayKey, type DailyData } from './daily';
+import { Daily, DAILY_MILESTONES, dailyModifier, dayKey, dayNumber, newDailyData, todayKey, type DailyData, type StreakData } from './daily';
 import { offerReminders, offerReview, setReminderSource, submitScore, syncReminders, type ReminderState } from '../native/bridge';
 
 // Progress hub: lifetime stats, records, economy rewards, daily missions,
@@ -210,6 +210,32 @@ function migrate(d: ProgressData): ProgressData {
   return d;
 }
 
+/** A damaged save can hold NaN, strings or negatives: every number in `like` that isn't a finite value >= 0 falls back to `like`'s. */
+function cleanNumbers<T extends object>(value: T, like: T): T {
+  const out = { ...value } as Record<string, unknown>;
+  for (const [k, def] of Object.entries(like)) {
+    if (typeof def === 'number') {
+      const n = out[k];
+      out[k] = typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : def;
+    }
+  }
+  return out as T;
+}
+
+/** The streak, with every field a whole number (lastDay may be -1 = never claimed); the shield is 0 or 1. */
+function cleanStreak(s: StreakData): StreakData {
+  const c = cleanNumbers(s, newDailyData().streak);
+  const whole = (n: number) => Math.floor(n);
+  return {
+    ...c,
+    count: whole(c.count),
+    best: whole(c.best),
+    claims: whole(c.claims),
+    shield: c.shield > 0 ? 1 : 0,
+    lastDay: Number.isFinite(s.lastDay) && s.lastDay >= -1 ? whole(s.lastDay) : -1,
+  };
+}
+
 /** Load, filling in anything a future or older version lacks. */
 function load(): { data: ProgressData; isNew: boolean } {
   const raw = readJSON<Partial<ProgressData> | null>(KEY, null);
@@ -219,10 +245,20 @@ function load(): { data: ProgressData; isNew: boolean } {
     ...def,
     ...raw,
     v: VERSION,
-    stats: { ...def.stats, ...raw.stats, deathsBy: { ...def.stats.deathsBy, ...raw.stats?.deathsBy } },
-    levels: { ...raw.levels },
-    survival: { ...def.survival, ...raw.survival },
-    daily: { ...def.daily, ...raw.daily, streak: { ...def.daily.streak, ...raw.daily?.streak } },
+    stats: {
+      ...cleanNumbers({ ...def.stats, ...raw.stats }, def.stats),
+      deathsBy: cleanNumbers({ ...def.stats.deathsBy, ...raw.stats?.deathsBy }, def.stats.deathsBy),
+    },
+    levels: Object.fromEntries(
+      Object.entries(raw.levels ?? {})
+        .filter(([, l]) => l && typeof l === 'object')
+        .map(([id, l]) => [id, cleanNumbers({ ...newLevel(), ...l }, newLevel())]),
+    ),
+    survival: {
+      best: cleanNumbers({ best: 0, ...raw.survival }, { best: 0 }).best,
+      top: (Array.isArray(raw.survival?.top) ? raw.survival.top : []).filter((r) => r && Number.isFinite(r.m) && r.m >= 0).slice(0, 5),
+    },
+    daily: { ...def.daily, ...raw.daily, streak: cleanStreak({ ...def.daily.streak, ...raw.daily?.streak }) },
     missions: { ...def.missions, ...raw.missions },
     achievements: { ...raw.achievements },
     starRoad: Array.isArray(raw.starRoad) ? raw.starRoad : [],
