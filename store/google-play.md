@@ -21,11 +21,19 @@ Ting, der står med ⚠️, har jeg skrevet efter bedste viden, men Googles regl
 4. **Play Console-konto som organisation** (play.google.com/console): vælg
    "Organisation", udfyld VANGR's navn, adresse, telefon og D-U-N-S-nummer,
    betal engangsgebyret (25 USD), og bekræft din identitet som kontaktperson.
-   - ⚠️ Kravet om **12 testere i 14 dage** før udgivelse gælder (så vidt jeg
-     ved) kun nye **personlige** konti, ikke organisationer. Med en
-     firmakonto kan du altså selv bestemme, hvor længe der testes.
+   - ⚠️ Kravet om **12 testere i 14 dage i træk** før offentlig udgivelse står
+     på Googles side for **personlige** konti oprettet efter 13. november 2023.
+     Siden nævner ikke organisationer. Tredjepartskilder siger, at de er
+     undtaget, men det er **ikke bekræftet af Google**: se det i Play Console,
+     når kontoen er oprettet, og planlæg en lukket test alligevel.
+   - Organisationskonten kræver også et **website** (verificeres via Google
+     Search Console) og betalingsverifikation (op til ca. 5 dage).
    - Alternativet er en personlig konto: hurtigere (intet D-U-N-S), men dit
-     eget navn står som udgiver, og 12/14-kravet gælder.
+     eget navn står som udgiver, og 12/14-kravet gælder med sikkerhed.
+   - Udviklerverifikation: Google indfører identitetsverifikation og
+     registrering af pakkenavnet (`dk.vangr.duckwise`). Det håndhæves fra 30.
+     september 2026 i Brasilien, Indonesien, Singapore og Thailand og
+     udvides globalt fra 2027. Tjek status under Developer account i Console.
 5. **Privatlivsside online.** Siden ligger færdig i `store/site/` (dansk og
    engelsk). Udfyld `[CONTACT EMAIL]` og `[DATE]`, og slå GitHub Pages til, så
    den får en offentlig adresse. Google kræver en privatlivspolitik-URL, også

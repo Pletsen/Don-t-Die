@@ -1,5 +1,7 @@
 # DUCKWISE: App Store listing (v1.0)
 
+> **Kun til iPhone/App Store.** Teksterne til Google Play ligger i `store/google-play.md` (60 baner, 36 achievements, ingen Game Center). Tallene her er fra den gamle udgave (20 levels + HARD, 35 achievements) og skal opdateres, før appen sendes til Apple.
+
 Everything App Store Connect asks for on the app's page, in English (primary
 language) and Danish. Character counts are checked against Apple's limits
 (name and subtitle 30, promotional text 170, keywords 100, description 4000).
