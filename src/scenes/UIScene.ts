@@ -266,7 +266,12 @@ export class UIScene extends Phaser.Scene {
       if (document.hidden) this.game.events.emit(EV.pause);
     };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('blur', onVisibility);
+    // Losing focus (a notification shade, a system dialog) pauses too, even
+    // when the page is not `hidden`. Never over a card or a menu: those modes
+    // ignore the request anyway (onPauseRequest only acts during a run).
+    window.addEventListener('blur', () => {
+      if (!this.coach.active) this.game.events.emit(EV.pause);
+    });
     this.game.events.on(EV.warp, () => {
       this.toast('WELCOME TO UNIVERSE 2', 2600);
       this.glitchUntil = this.time.now + 400;
@@ -545,6 +550,8 @@ export class UIScene extends Phaser.Scene {
   private pauseFx!: IconButton;
   private pausePlate!: Phaser.GameObjects.Graphics;
   private countdown!: Phaser.GameObjects.BitmapText;
+  /** Identifies the running 3-2-1, so a stale tick of an interrupted one does nothing. */
+  private countdownRun = 0;
 
   private buildPause() {
     this.pausePlate = this.add.graphics();
@@ -571,8 +578,13 @@ export class UIScene extends Phaser.Scene {
 
   /** The run was paused (pause button, or the app went to the background). */
   private onPauseRequest() {
-    if (this.mode !== 'play') return;
+    // A pause during the 3-2-1 stops the countdown and shows the sheet again
+    // (the game itself is still paused until the countdown ends).
+    if (this.mode !== 'play' && this.mode !== 'countdown') return;
     this.mode = 'paused';
+    this.countdownRun++;
+    this.tweens.killTweensOf(this.pauseSheet);
+    this.pauseSheet.setData('inactive', false);
     this.tweens.killTweensOf(this.countdown);
     this.countdown.setVisible(false);
     this.pauseSheet.setVisible(true).setAlpha(0).setScale(0.96);
@@ -585,12 +597,13 @@ export class UIScene extends Phaser.Scene {
   private resume() {
     if (this.mode !== 'paused') return;
     this.mode = 'countdown';
+    const run = ++this.countdownRun;
     this.fadeOut(this.pauseSheet);
     this.tweens.add({ targets: this.scrim, alpha: 0, duration: 400 });
     const { w, h } = display.size(this);
     this.countdown.setPosition(w / 2, h * 0.42);
     const tick = (n: number) => {
-      if (this.mode !== 'countdown') return;
+      if (this.mode !== 'countdown' || run !== this.countdownRun) return;
       if (n === 0) {
         this.countdown.setVisible(false);
         this.mode = 'play';
