@@ -228,9 +228,13 @@ export function showLeaderboard(board: Board) {
 // menu or the level map, see calmMoment) and never during a run or on a death
 // card. At most one per app session. A small record of what was asked is
 // kept with the save.
+//
+// The reminders never go straight to the system dialog: UIScene first shows a
+// small card in the game (reminderCardDue / answerReminders), and only YES
+// opens the system dialog. NOT NOW asks again after a week at the earliest.
 
 const ASKED_KEY = 'dontdie_native_asked';
-const asked: { notifications?: boolean; review?: string } = (() => {
+const asked: { notifications?: boolean; review?: string; notBefore?: number } = (() => {
   try {
     return JSON.parse(localStorage.getItem(ASKED_KEY) ?? '{}') ?? {};
   } catch {
@@ -252,8 +256,9 @@ const want = { notifications: false, review: false };
 let promptedThisSession = false;
 
 /**
- * The player just finished a Daily Run: a good time to offer the reminders
- * (asked once, at the next calm moment; never on first launch).
+ * The player just claimed a streak day or finished a Daily Run: a good time to
+ * offer the reminders (the card comes at the next calm moment, never on first
+ * launch, and not again until the player has answered).
  */
 export function offerReminders() {
   if (!asked.notifications) want.notifications = true;
@@ -268,20 +273,10 @@ export function offerReview() {
   want.review = true;
 }
 
-/** The menu or the level map is showing and nothing is moving: show one pending prompt. */
+/** The menu or the level map is showing and nothing is moving: show the pending rating prompt (if the reminders card isn't taking this session's one slot). */
 export function calmMoment() {
   const p = plugins();
   if (!p || promptedThisSession) return;
-  if (want.notifications && p.LocalNotifications) {
-    want.notifications = false;
-    promptedThisSession = true;
-    asked.notifications = true;
-    rememberAsked();
-    p.LocalNotifications.requestPermissions()
-      .then((r) => r.display === 'granted' && syncReminders())
-      .catch(() => {});
-    return;
-  }
   if (want.review && p.InAppReview) {
     want.review = false;
     void (async () => {
@@ -293,6 +288,54 @@ export function calmMoment() {
       quiet(p.InAppReview?.requestReview());
     })();
   }
+}
+
+const WEEK_MS = 7 * 86_400_000;
+
+/**
+ * Should UIScene show the "remind me?" card now? Only in the native app, when
+ * a claim or Daily Run asked for it, the player hasn't answered YES, the
+ * reminders switch is on, a NOT NOW is over a week old, the system hasn't
+ * decided already, and nothing else was asked this session.
+ */
+export async function reminderCardDue(): Promise<boolean> {
+  const ln = plugins()?.LocalNotifications;
+  if (!ln || !want.notifications || promptedThisSession || asked.notifications) return false;
+  if (reminderSource && !reminderSource().enabled) return false;
+  if (asked.notBefore && Date.now() < asked.notBefore) return false;
+  try {
+    const { display } = await ln.checkPermissions();
+    if (display === 'granted') syncReminders();
+    if (display === 'granted' || display === 'denied') {
+      // Nothing to ask: already allowed, or the system won't show the dialog again.
+      want.notifications = false;
+      return false;
+    }
+  } catch {
+    return false;
+  }
+  return !promptedThisSession;
+}
+
+/** The card is on screen: that is this session's one prompt. */
+export function reminderCardShown() {
+  want.notifications = false;
+  promptedThisSession = true;
+}
+
+/** The player's answer: YES opens the system dialog, NOT NOW waits a week. */
+export function answerReminders(yes: boolean) {
+  if (!yes) {
+    asked.notBefore = Date.now() + WEEK_MS;
+    rememberAsked();
+    return;
+  }
+  asked.notifications = true;
+  rememberAsked();
+  plugins()
+    ?.LocalNotifications?.requestPermissions()
+    .then((r) => r.display === 'granted' && syncReminders())
+    .catch(() => {});
 }
 
 // --- Local notifications: the Daily Run and the streak ---------------------------

@@ -445,6 +445,8 @@ class Progress {
       this.flush();
       this.changed();
       syncReminders();
+      // A claimed day is a happy, calm moment: offer the reminders (a card at the next menu).
+      offerReminders();
     }
     return r;
   }
