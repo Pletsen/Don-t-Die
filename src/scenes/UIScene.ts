@@ -7,7 +7,7 @@ import { LEVELS, LEVELS_OF, SET_NAME, UNLOCK_AT, WORLDS, lastOfSet, levelById, l
 import { sfx } from '../audio/Sfx';
 import { music } from '../audio/Music';
 import { hexColor, makeButton, makeIconButton, makeText, type Button, type IconButton, type TextOpts } from '../ui/widgets';
-import { LevelSelect, nextLevelToPlay, rememberSet, setUnlocked } from '../ui/LevelSelect';
+import { LevelSelect, SURVIVAL_AFTER, nextLevelToPlay, rememberSet, setUnlocked, survivalUnlocked } from '../ui/LevelSelect';
 import { skinById, skinTexture, RARITIES, SPIN_COST } from '../game/skins';
 import { abilityFor } from '../game/abilities';
 import { ClearScreen } from '../ui/ClearScreen';
@@ -91,6 +91,8 @@ export class UIScene extends Phaser.Scene {
   private playBtn!: Button;
   private levelsBtn!: Button;
   private survivalBtn!: Button;
+  /** SURVIVAL before it opens: greyed, with a lock; a tap shakes it and says what opens it. */
+  private survivalLocked!: Button;
   private skinsBtn!: Button;
   private dailyBtn!: Button;
   private helpBtn!: IconButton;
@@ -633,6 +635,15 @@ export class UIScene extends Phaser.Scene {
       color: 0xff9a2e,
       onPress: () => this.play(null),
     });
+    this.survivalLocked = makeButton(this, {
+      label: 'SURVIVAL',
+      icon: 'lock',
+      width: 146,
+      height: 46,
+      style: 'ghost',
+      color: 0x6f8496,
+      onPress: () => this.pokeSurvival(),
+    });
     // The QUACK REACTOR: new skins come out of it, and your collection lives in it.
     this.skinsBtn = makeButton(this, {
       label: 'REACTOR',
@@ -666,6 +677,7 @@ export class UIScene extends Phaser.Scene {
       this.playBtn,
       this.levelsBtn,
       this.survivalBtn,
+      this.survivalLocked,
       this.skinsBtn,
       this.dailyBtn,
       this.dailyDot,
@@ -871,6 +883,7 @@ export class UIScene extends Phaser.Scene {
     this.playBtn.setPosition(w / 2, dockTop + 58);
     this.levelsBtn.setPosition(w / 2 - 78, dockTop + 132);
     this.survivalBtn.setPosition(w / 2 + 78, dockTop + 132);
+    this.survivalLocked.setPosition(w / 2 + 78, dockTop + 132);
     this.skinsBtn.setPosition(w / 2 - 78, dockTop + 190);
     this.dailyBtn.setPosition(w / 2 + 78, dockTop + 190);
     this.dailyDot.setPosition(w / 2 + 78 + 66, dockTop + 190 - 18);
@@ -934,6 +947,9 @@ export class UIScene extends Phaser.Scene {
     const badge = progress.dailyBadge();
     this.dailyDot.setVisible(badge.claim || badge.missionsLeft > 0);
     this.dailyBtn.setLabel(badge.streak > 1 ? `DAILY · ${badge.streak}` : 'DAILY');
+    const open = survivalUnlocked();
+    this.survivalBtn.setVisible(open);
+    this.survivalLocked.setVisible(!open);
     const next = nextLevelToPlay();
     this.playBtn.setLabel(Object.keys(save.stars).length > 0 ? `PLAY  ·  ${levelName(next)}` : 'PLAY');
 
@@ -988,7 +1004,9 @@ export class UIScene extends Phaser.Scene {
           target: at(this.survivalBtn, 146, 46),
           color: 0xff9a2e,
           title: 'SURVIVAL',
-          body: 'One endless run that keeps getting faster. How far can you go? A duck for every 200 m.',
+          body: survivalUnlocked()
+            ? 'One endless run that keeps getting faster. How far can you go? A duck for every 200 m.'
+            : `Locked for now: it opens when you clear EASY ${SURVIVAL_AFTER}. One endless run that keeps getting faster, and a duck for every 200 m.`,
         },
         {
           target: at(this.skinsBtn, 146, 46),
@@ -1175,7 +1193,22 @@ export class UIScene extends Phaser.Scene {
     this.calmSoon();
   }
 
+  /** A tap on the locked SURVIVAL button: it shakes, and a toast says how to open it. */
+  private pokeSurvival() {
+    sfx.denied();
+    const b = this.survivalLocked;
+    const x = b.x;
+    this.tweens.killTweensOf(b);
+    this.tweens.add({ targets: b, x: x + 4, duration: 40, yoyo: true, repeat: 2, onComplete: () => b.setX(x) });
+    this.toast(`CLEAR EASY ${SURVIVAL_AFTER} TO UNLOCK SURVIVAL`, 1800);
+  }
+
   private play(level: number | null) {
+    // SURVIVAL stays shut until EASY 3 is cleared, whatever way it is asked for.
+    if (level === null && !survivalUnlocked()) {
+      this.pokeSurvival();
+      return;
+    }
     this.coach.cancelTour();
     // A one-time tip card right before a level that brings something new.
     const n = level !== null ? levelNumber(level) : 0;

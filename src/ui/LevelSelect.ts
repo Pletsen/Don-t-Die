@@ -37,6 +37,16 @@ export const setUnlocked = (set: LevelSet): boolean => {
   return save.starsFor(levelId(prev, UNLOCK_AT)) > 0 || LEVELS_OF[set].some((l) => save.starsFor(l.id) > 0);
 };
 
+/** EASY level whose clear opens SURVIVAL (its first corner comes fast, so it needs the basics first). */
+export const SURVIVAL_AFTER = 3;
+
+/**
+ * SURVIVAL opens with a clear of EASY 3. Saves that have played on (stars in
+ * NORMAL or HARD, or a SURVIVAL record) are not locked out of it.
+ */
+export const survivalUnlocked = (): boolean =>
+  save.starsFor(levelId('easy', SURVIVAL_AFTER)) > 0 || save.totalStars() > 0 || save.hardStars() > 0 || save.best > 0;
+
 export const isUnlocked = (id: number) => setUnlocked(setOf(id)) && (levelNumber(id) === 1 || save.starsFor(id - 1) > 0);
 
 const LAST_SET_KEY = 'dontdie_last_set';
