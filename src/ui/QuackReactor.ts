@@ -250,8 +250,8 @@ export class QuackReactor {
     const dialLabel = makeText(scene, d.x, d.y + 15, 'CORE', { font: 'mono', size: 8, weight: '700', color: css.inkDim, spacing: 2 }).setOrigin(0.5);
     this.needle = add.image(d.x, d.y, SHOP_TEX.needle).setOrigin(5 / 36, 0.5).setScale(1 / Q);
     const sy = BAY.strip.y + BAY.strip.h / 2;
-    this.epicText = makeText(scene, 0, sy, '', { font: 'mono', size: 10, weight: '700', color: RARITIES.epic.css, spacing: 0.5 }).setOrigin(0, 0.5);
-    this.legText = makeText(scene, 0, sy, '', { font: 'mono', size: 10, weight: '700', color: RARITIES.legendary.css, spacing: 0.5 }).setOrigin(0, 0.5);
+    this.epicText = makeText(scene, 0, sy, '', { font: 'mono', size: 12, weight: '700', color: RARITIES.epic.css, spacing: 0.5 }).setOrigin(0, 0.5);
+    this.legText = makeText(scene, 0, sy, '', { font: 'mono', size: 12, weight: '700', color: RARITIES.legendary.css, spacing: 0.5 }).setOrigin(0, 0.5);
     this.bars = add.graphics();
     panelParts.push(this.counter, this.counterLabel, dialLabel, this.needle, this.epicText, this.legText, this.bars);
 
@@ -357,13 +357,14 @@ export class QuackReactor {
     v.zoom = zoom;
   }
 
-  /** Pity read-out: "EPIC+ IN ≤ 9 · LEGENDARY IN ≤ 37" with a meter each. */
+  /** Pity read-out: "EPIC IN 9 · LEGENDARY IN 37" (charges until one is guaranteed) with a meter each. */
   setPity(epicIn: number, legIn: number) {
     const state = `${epicIn}|${legIn}`;
     if (state === this.pityState) return;
     this.pityState = state;
-    this.epicText.setText(epicIn <= 1 ? 'EPIC+ NEXT!' : `EPIC+ IN ≤ ${epicIn}`);
-    this.legText.setText(legIn <= 1 ? 'LEGENDARY NEXT!' : `LEGENDARY IN ≤ ${legIn}`);
+    // (The full wording, "GUARANTEED WITHIN 15: EPIC OR BETTER", is the line under the odds in SkinShop.)
+    this.epicText.setText(epicIn <= 1 ? 'EPIC NEXT!' : `EPIC IN ${epicIn}`);
+    this.legText.setText(legIn <= 1 ? 'LEGENDARY NEXT!' : `LEGENDARY IN ${legIn}`);
     const x0 = BAY.strip.x + 9;
     const y = this.epicText.y;
     const g = this.bars.clear();

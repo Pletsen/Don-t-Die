@@ -68,10 +68,13 @@ export class SkinShop {
 
   private reactor: QuackReactor;
   private pull: Button;
+  private pullLabel = '';
   private freePull: Button;
   private odds: Phaser.GameObjects.Text[] = [];
   private rule: Phaser.GameObjects.Text;
   private message: Phaser.GameObjects.Text;
+  private rulePages: string[] = [];
+  private rulePage = -1;
   private skipZone: Phaser.GameObjects.Zone;
 
   private collectionLabel: Phaser.GameObjects.Text;
@@ -187,7 +190,7 @@ export class SkinShop {
       this.odds.push(t);
     }
     this.odds.forEach((t) => t.setData('x', (t.getData('x') as number) - (ox - 14) / 2));
-    this.rule = makeText(scene, 0, 0, '', { font: 'mono', size: 10, color: '#8fa3b5', spacing: 0.3 }).setOrigin(0.5);
+    this.rule = makeText(scene, 0, 0, '', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 0.2 }).setOrigin(0.5, 0).setAlign('center').setLineSpacing(2);
     this.message = makeText(scene, 0, 0, '', { font: 'mono', size: 11, weight: '700', color: css.magenta, spacing: 1 }).setOrigin(0.5).setAlpha(0);
 
     // --- Collection -------------------------------------------------------
@@ -321,7 +324,7 @@ export class SkinShop {
     // The bay is a little wider than the rest and as big as the screen allows:
     // up to the full width, but on short phones no taller than it used to be
     // (BAY_MIN_H), so the collection doesn't shrink for it.
-    const rest = 48 + 32 + 40 + 17 + 24 + 16 + gridH + 6 + 82;
+    const rest = 48 + 32 + 40 + 17 + 38 + 16 + gridH + 6 + 82;
     const fitW = Math.min(1.06, (w - 16) / BAY.W);
     const bayScale = Math.max(Math.min(fitW, BAY_MIN_H / BAY.H), Math.min(fitW, (avail - rest) / BAY.H));
     this.bayScale = bayScale;
@@ -333,9 +336,10 @@ export class SkinShop {
     y += 40;
     for (const t of this.odds) t.setPosition(t.getData('x') as number, y);
     y += 17;
-    this.rule.setPosition(0, y);
+    // The rule line may run to two lines (the guarantees): it hangs from y - 8, one line sits where a centred one did.
+    this.rule.setPosition(0, y - 8);
     this.message.setPosition(0, y);
-    y += 24;
+    y += 38;
 
     this.collectionLabel.setPosition(left, y);
     let cx = -left;
@@ -402,7 +406,15 @@ export class SkinShop {
     this.freePull.setVisible(useFree && this.pageShown);
     this.pull.setVisible(!useFree && this.pageShown);
     if (useFree) this.freePull.setLabel(free > 1 ? `FREE CHARGE  ·  ${free} LEFT` : 'FREE CHARGE');
-    this.pull.setAlpha(save.ducks >= SPIN_COST || this.phase !== 'idle' ? 1 : 0.5);
+    // Too few ducks: the dimmed button says how many are missing instead of the price.
+    const missing = SPIN_COST - save.ducks;
+    const short = missing > 0 && this.phase === 'idle';
+    const pullLabel = short ? `NEED ${missing} MORE ${missing === 1 ? 'DUCK' : 'DUCKS'}` : `CHARGE  ·  ${SPIN_COST} DUCKS`;
+    if (pullLabel !== this.pullLabel) {
+      this.pullLabel = pullLabel;
+      this.pull.setLabel(pullLabel);
+    }
+    this.pull.setAlpha(short ? 0.55 : 1);
     if (this.phase === 'idle') this.setRule();
     if (this.hold) return;
     this.reactor.setPity(gacha.epicIn(), gacha.legendaryIn());
@@ -434,11 +446,30 @@ export class SkinShop {
     this.showInfo(this.selected ?? save.skin);
   }
 
-  /** The line under the odds: the first-charge promise, or the no-repeats rule. */
+  /**
+   * The line under the odds. It alternates between the rule that matters now
+   * (the first-charge promise, or "no repeats") and the pity guarantees in
+   * plain words ("GUARANTEED WITHIN 15: EPIC OR BETTER").
+   */
   private setRule() {
     const first = gacha.stats.spins === 0;
-    setText(this.rule, first ? 'YOUR FIRST CHARGE IS RARE OR BETTER!' : 'NO REPEATS UNTIL A RARITY IS COMPLETE');
-    this.rule.setColor(first ? RARITIES.rare.css : '#8fa3b5');
+    const within = (n: number) => (n <= 1 ? 'NEXT CHARGE' : `WITHIN ${n}`);
+    this.rulePages = [
+      first ? 'YOUR FIRST CHARGE IS RARE OR BETTER!' : 'NO REPEATS UNTIL A RARITY IS COMPLETE',
+      `GUARANTEED ${within(gacha.epicIn())}: EPIC OR BETTER\nGUARANTEED ${within(gacha.legendaryIn())}: LEGENDARY`,
+    ];
+    this.rulePage = -1;
+    this.rotateRule(this.lastTime < 0 ? 0 : this.lastTime);
+  }
+
+  /** Show the page of the rule line that belongs to this moment (they swap every few seconds). */
+  private rotateRule(time: number) {
+    if (this.phase !== 'idle' || !this.rulePages.length) return;
+    const page = Math.floor(time / 3800) % this.rulePages.length;
+    if (page === this.rulePage) return;
+    this.rulePage = page;
+    setText(this.rule, this.rulePages[page]);
+    this.rule.setColor(page === 0 && gacha.stats.spins === 0 ? RARITIES.rare.css : '#8fa3b5');
   }
 
   private syncStickerTween(on: boolean) {
@@ -646,6 +677,7 @@ export class SkinShop {
     const gap = this.lastTime < 0 ? 16.7 : time - this.lastTime;
     const dt = Math.max(0, Math.min(50, gap));
     this.lastTime = time;
+    if (this.rule.alpha >= 1) this.rotateRule(time);
     // A show or card with no reveal on screen can't be seen or closed: put the reactor back.
     if (this.phase !== 'idle' && !this.reveal.visible) this.closeReveal('ok');
     const p = this.plan;
