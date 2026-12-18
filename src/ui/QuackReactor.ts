@@ -481,7 +481,7 @@ export class QuackReactor {
     this.needle.setRotation(dialAngle(this.charge + jitter));
 
     // Shake (not during the breath before the burst).
-    const amp = over && !inhale ? u * u * (1.4 + 2.6 * lvl) * (reduced ? 0.3 : 1) : this.gulp * 0.8 * (reduced ? 0 : 1);
+    const amp = over && !inhale ? u * u * (1.4 + 2.6 * lvl) * (reduced ? 0 : 1) : this.gulp * 0.8 * (reduced ? 0 : 1);
     this.body.setPosition(BAY.core.x + (Math.random() - 0.5) * 2 * amp, BAY.core.y + (Math.random() - 0.5) * 2 * amp);
 
     // Core light: pulses in idle, beats like a heart in the overload (faster
@@ -550,7 +550,8 @@ export class QuackReactor {
     }
 
     // Lamps: a chase in idle, random flicker in overload, the prize colour after the burst.
-    const hz = over ? 20 : plan && t < plan.feedEnd ? 14 : 7;
+    // (Reduced FX: the flicker is slowed to 3 Hz at most.)
+    const hz = over ? (reduced ? 3 : 20) : plan && t < plan.feedEnd ? 14 : 7;
     const step = Math.floor((this.clock / 1000) * hz) * 3 + (over ? 1 : this.blown >= 0 ? 2 : 0);
     if (step !== this.lampStep) {
       this.lampStep = step;

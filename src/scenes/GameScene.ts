@@ -726,7 +726,7 @@ export class GameScene extends Phaser.Scene {
     // Impact: freeze on the crash for a split second, then a short, hard
     // shake and a flash in the colour of whatever got you.
     this.hitStop(50);
-    this.cameras.main.shake(fx ? 140 : 240, fx ? 0.004 : 0.01);
+    this.shake(240, 0.01);
     this.flash(color === palette.ink ? 0xffffff : color, 160, 0.4);
     this.cam.punch = 0.14;
 
@@ -1301,7 +1301,7 @@ export class GameScene extends Phaser.Scene {
     rainbow.forEach((c, i) => this.time.delayedCall(i * 70, () => this.effects.shockwave(x, y, c, 120 + i * 60, 700)));
     this.effects.burst(x, y, rainbow, save.fxReduced ? 20 : 70);
     this.effects.floater(x, y - 34, 'WARP!', '#ffffff', 26, 3);
-    this.flash(0xffffff, 400, 0.8);
+    this.flash(0xffffff, 250, 0.35);
     this.cam.punch = 0.25;
     this.slowMo = 0.5;
     shared.pulse = 1;
@@ -2005,7 +2005,7 @@ export class GameScene extends Phaser.Scene {
     this.effects.shockwave(x, y, 0xff4af0, radius * 1.2, 800);
     this.effects.flare(x, y, 0xfff6d0, radius * 0.7);
     this.flash(0xfff6d0, 140, 0.18);
-    this.cameras.main.shake(140, 0.005);
+    this.shake(140, 0.005);
     this.cam.punch = Math.max(this.cam.punch, 0.1);
     for (const h of hazards) {
       if (h.alive && h.kind !== 'duck' && Math.hypot(h.x - x, h.y - y) < radius) this.smashHazard(h, 'quiet');
@@ -2036,7 +2036,7 @@ export class GameScene extends Phaser.Scene {
     this.effects.burst(hz.x, hz.y, [color, 0xffffff], save.fxReduced ? 6 : 16);
     if (style === 'quiet') return;
     this.hitStop(25);
-    this.cameras.main.shake(90, 0.004);
+    this.shake(90, 0.004);
     this.cam.punch = Math.max(this.cam.punch, 0.06);
     sfx.smash();
   }
@@ -2064,7 +2064,7 @@ export class GameScene extends Phaser.Scene {
     this.effects.shockwave(x, y, skinById(this.skinId).glow, 180, 600);
     this.effects.floater(x, y - 34, kitty ? '8 LIVES LEFT' : guard ? 'DUCK GUARD!' : 'EXTRA LIFE', '#ffffff', 18, 3);
     this.hitStop(40);
-    this.cameras.main.shake(200, 0.006);
+    this.shake(200, 0.006);
     this.flash(0xffffff, 200, 0.45);
     this.cam.punch = 0.12;
     sfx.revive();
@@ -2090,15 +2090,27 @@ export class GameScene extends Phaser.Scene {
     }, ms);
   }
 
+  /** Camera shake. Switched off completely in reduced FX. */
+  private shake(ms: number, intensity: number) {
+    if (save.fxReduced) return;
+    this.cameras.main.shake(ms, intensity);
+  }
+
+  private lastFlashAt = -1e9;
+
   /**
    * A flash over the screen in any colour, starting at `strength` opacity
-   * and fading out. Skipped in reduced FX (flashing can be uncomfortable).
+   * and fading out. Photosensitivity: skipped entirely in reduced FX,
+   * never above 0.4 opacity, and never more than 3 a second.
    */
   private flash(color: number, ms: number, strength: number) {
     if (save.fxReduced) return;
+    const now = performance.now();
+    if (now - this.lastFlashAt < 334) return;
+    this.lastFlashAt = now;
     const cam = this.cameras.main;
-    cam.flashEffect.alpha = strength;
-    cam.flash(ms, (color >> 16) & 255, (color >> 8) & 255, color & 255, true);
+    cam.flashEffect.alpha = Math.min(strength, 0.4);
+    cam.flash(Math.min(ms, 350), (color >> 16) & 255, (color >> 8) & 255, color & 255, true);
   }
 
   // --- Automatic quality ---------------------------------------------------

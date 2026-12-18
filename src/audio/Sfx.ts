@@ -719,7 +719,7 @@ class SfxEngine {
 export const sfx = new SfxEngine();
 
 export function haptic(pattern: number | number[]) {
-  if (save.fxReduced) return;
+  if (!save.haptics) return;
   // Native haptics in the app (iPhones ignore navigator.vibrate), else the browser's.
   vibrate(pattern);
 }
