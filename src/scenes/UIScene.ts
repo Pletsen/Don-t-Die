@@ -909,7 +909,7 @@ export class UIScene extends Phaser.Scene {
     this.layoutOver();
 
     this.select.layout(w, h, top + 52);
-    this.shop.layout(w, h, top + 48);
+    this.shop.layout(w, h, top + 24);
     this.daily.layout(w, h, top + 4);
     this.records.layout(w, h, top + 4);
     this.banner?.layout(w, h, 8 + display.safeTop());

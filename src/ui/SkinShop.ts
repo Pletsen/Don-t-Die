@@ -15,9 +15,9 @@ import { shopSfx } from './shopSfx';
 import { CREAK, QuackReactor, STAGE_IN, TEASE_CHANCE, crossed, makePlan, overloadAt, type Plan } from './QuackReactor';
 import { PRIZE_Y, ReactorReveal } from './ReactorReveal';
 
-/** The collection: 50 skins in 5 tidy rows of 10. */
-const COLS = 10;
-const GAP = 5;
+/** The collection: 50 skins in 7 rows of 8 (tiles ~42 px, each with a ~48 px tap cell: 10 columns left 37 px). */
+const COLS = 8;
+const GAP = 4;
 /** Ducks in a duplicate's shower (only the look: the refund itself is REFUND[rarity]). */
 const DUPE_DUCKS: Record<Rarity, number> = { common: 6, rare: 9, epic: 12, legendary: 16 };
 /** Reveals the player has watched to the end; after SKIP_AFTER of them a tap skips to the crack. */
@@ -315,23 +315,23 @@ export class SkinShop {
     this.chip.setPosition(-left - 52, y + 17);
     this.balance.setPosition(-left - 12, y + 17);
     this.freeNote.setPosition(-left - 52, y + 36);
-    y += 48;
+    y += 46;
 
     // The grid may use a little more of the width than the rest.
-    const gridRoom = Math.min(w - 24, 380);
+    const gridRoom = Math.min(w - 16, 400);
     const s = Math.floor((gridRoom - (COLS - 1) * GAP) / COLS);
     const gridH = Math.ceil(this.tiles.length / COLS) * (s + GAP);
     const avail = h - top - 10 - safeBottom();
     // The bay is a little wider than the rest and as big as the screen allows:
     // up to the full width, but on short phones no taller than it used to be
     // (BAY_MIN_H), so the collection doesn't shrink for it.
-    const rest = 48 + 32 + 40 + 17 + 38 + 16 + gridH + 6 + 82;
+    const rest = 46 + 26 + 40 + 17 + 36 + 16 + gridH + 6 + 60;
     const fitW = Math.min(1.06, (w - 16) / BAY.W);
     const bayScale = Math.max(Math.min(fitW, BAY_MIN_H / BAY.H), Math.min(fitW, (avail - rest) / BAY.H));
     this.bayScale = bayScale;
     this.bayY = y + (BAY.H / 2) * bayScale;
     if (!this.staged) this.reactor.root.setScale(bayScale).setPosition(0, this.bayY);
-    y += BAY.H * bayScale + 32;
+    y += BAY.H * bayScale + 26;
     this.pull.setPosition(0, y);
     this.freePull.setPosition(0, y);
     y += 40;
@@ -340,7 +340,7 @@ export class SkinShop {
     // The rule line may run to two lines (the guarantees): it hangs from y - 8, one line sits where a centred one did.
     this.rule.setPosition(0, y - 8);
     this.message.setPosition(0, y);
-    y += 38;
+    y += 36;
 
     this.collectionLabel.setPosition(left, y);
     let cx = -left;
@@ -377,7 +377,7 @@ export class SkinShop {
     y += gridH + 6;
     this.infoTitle.setPosition(0, y);
     this.infoBody.setPosition(0, y + 22).setWordWrapWidth(width - 10);
-    y += 82;
+    y += 60;
 
     const scale = Math.min(1, avail / y);
     this.root.setScale(scale).setPosition(w / 2, top + Math.max(0, (avail - y * scale) / 2));
