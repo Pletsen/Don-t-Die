@@ -1,6 +1,7 @@
 // Saved in the browser (localStorage), through the helpers in persist.ts.
 import { read, write } from './persist';
 import { ALL_LEVELS } from './levels';
+import { syncReminders } from '../native/bridge';
 
 const KEYS = {
   best: 'dontdie_best_m',
@@ -18,6 +19,7 @@ const KEYS = {
   skin: 'dontdie_skin',
   freeSpins: 'dontdie_free_spins',
   intro: 'dontdie_intro_seen',
+  reminders: 'dontdie_reminders',
 };
 
 /** A saved number: finite and >= 0, else 0 (a hand-edited or damaged save must not break the game). */
@@ -117,6 +119,14 @@ export const save = {
   setIntroSeen() {
     this.introSeen = true;
     write(KEYS.intro, '1');
+  },
+  /** Daily Run and streak reminders (native app) are allowed. On unless the player turned them off. */
+  reminders: read(KEYS.reminders) !== '0',
+  /** The reminders switch (for a SETTINGS page): off cancels everything already planned. */
+  setReminders(on: boolean) {
+    this.reminders = on;
+    write(KEYS.reminders, on ? '1' : '0');
+    syncReminders();
   },
   fxReduced: read(KEYS.fxReduced) === null ? prefersReducedMotion : read(KEYS.fxReduced) === '1',
 

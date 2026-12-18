@@ -358,6 +358,7 @@ class Progress {
   private reminderState(): ReminderState {
     const s = this.data.daily.streak;
     return {
+      enabled: save.reminders,
       today: dayNumber(),
       playedToday: this.daily.run().attempts > 0,
       streak: this.daily.streak().count,

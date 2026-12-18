@@ -306,10 +306,13 @@ export function calmMoment() {
 //                             saved, only for a streak of 2+ days. Calm
 //                             wording on purpose: facts, no guilt or urgency.
 // The whole plan is rebuilt (cancel + schedule) whenever something changes:
-// at launch, back from the background, after a Daily Run, after a claim.
+// at launch, back from the background, after a Daily Run, after a claim, and
+// when the player flips the reminders switch (save.setReminders).
 
 /** What progress knows, for planning the reminders. */
 export interface ReminderState {
+  /** The player's reminders switch (save.reminders): off means nothing is scheduled. */
+  enabled: boolean;
   /** Today's UTC day number (game/daily.ts dayNumber). */
   today: number;
   /** Today's Daily Run has been played. */
@@ -344,6 +347,7 @@ const clockTime = (ms: number) =>
 /** The reminders to have scheduled right now (pure: easy to test). */
 export function planReminders(s: ReminderState, now = Date.now()) {
   const out: { id: number; title: string; body: string; at: number }[] = [];
+  if (!s.enabled) return out;
   READY_IDS.forEach((id, i) => {
     const day = s.today + i;
     if (i === 0 && s.playedToday) return;
@@ -395,9 +399,13 @@ export function syncReminders() {
   // One rebuild at a time, so an older plan can never land after a newer one.
   reminderQueue = reminderQueue
     .then(async () => {
+      const state = source();
+      const all = { notifications: [...READY_IDS, STREAK_ID].map((id) => ({ id })) };
+      // Switched off: whatever was planned is cancelled (no permission needed for that).
+      if (!state.enabled) return ln.cancel(all);
       if ((await ln.checkPermissions()).display !== 'granted') return;
-      await ln.cancel({ notifications: [...READY_IDS, STREAK_ID].map((id) => ({ id })) });
-      const plan = planReminders(source());
+      await ln.cancel(all);
+      const plan = planReminders(state);
       if (plan.length === 0) return;
       await ln.schedule({
         // (Android: no exact alarms; Google Play keeps those for alarm clocks.
