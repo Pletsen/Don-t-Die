@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { save } from '../game/storage';
-import { read, write } from '../game/persist';
 import { progress } from '../game/progress';
 import { palette } from '../game/palette';
 import { haptic, sfx } from '../audio/Sfx';
@@ -26,27 +25,10 @@ export interface SettingsHandlers {
   confirmReset: () => void;
 }
 
-// --- Reminders: another part of the code owns the real switch ----------------------------
+// --- Reminders: the real switch lives in the save (src/game/storage.ts) ------------------
 
-/**
- * `save.reminders` / `save.setReminders(on)` are added by the notifications
- * work (src/game/storage.ts). Until they exist this falls back to a plain
- * stored flag, so the screen works either way. (To be reconciled when merged.)
- */
-type RemindersApi = { reminders?: boolean; setReminders?: (on: boolean) => void };
-const REMINDERS_KEY = 'dontdie_reminders';
-
-function remindersOn(): boolean {
-  const s = save as unknown as RemindersApi;
-  if (typeof s.reminders === 'boolean') return s.reminders;
-  return read(REMINDERS_KEY) !== '0';
-}
-
-function setReminders(on: boolean) {
-  const s = save as unknown as RemindersApi;
-  if (typeof s.setReminders === 'function') s.setReminders(on);
-  else write(REMINDERS_KEY, on ? '1' : '0');
-}
+const remindersOn = () => save.reminders;
+const setReminders = (on: boolean) => save.setReminders(on);
 
 /** Wipe every saved value (all `dontdie_*` keys, and the native backup in the app), then reload. */
 export async function resetAllProgress() {
