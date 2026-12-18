@@ -2046,7 +2046,7 @@ export class UIScene extends Phaser.Scene {
     const edge = this.banner.bottomEdge(bar) + 8;
     const onCard =
       (this.mode === 'dead' && this.overBox.y < edge) || (this.mode === 'clear' && this.clearScreen.top < edge);
-    const busy = this.mode === 'skins' || this.mode === 'howto' || this.mode === 'select' || this.mode === 'records' || this.mode === 'daily';
+    const busy = this.mode === 'skins' || this.mode === 'howto' || this.mode === 'select' || this.mode === 'records' || this.mode === 'daily' || this.mode === 'settings';
     this.banner.setPaused(busy || this.coach.active || onCard);
   }
 
@@ -2057,9 +2057,12 @@ export class UIScene extends Phaser.Scene {
     // Which corner buttons show depends on the screen.
     this.pauseBtn.setVisible(this.mode === 'play');
     // Music/sound/effects toggles: on the main menu (and inside the pause sheet).
-    this.musicBtn.setVisible(this.mode === 'menu');
-    this.soundBtn.setVisible(this.mode === 'menu');
-    this.fxBtn.setVisible(this.mode === 'menu');
+    // (Seven 48 dp icons don't fit in a row on a 320 px phone: there the three
+    // shortcuts give way, and SETTINGS has the same switches.)
+    const roomForToggles = display.size(this).w >= 372;
+    this.musicBtn.setVisible(this.mode === 'menu' && roomForToggles);
+    this.soundBtn.setVisible(this.mode === 'menu' && roomForToggles);
+    this.fxBtn.setVisible(this.mode === 'menu' && roomForToggles);
     // After a crash the darkness creeps in from the edges.
     this.vignette.setAlpha(0.85 + shared.gloom * 0.15);
 
