@@ -1715,7 +1715,7 @@ export class UIScene extends Phaser.Scene {
     // Rewards progress paid for this clear (first clear, new stars ...).
     const run = progress.lastRun;
     const rewards = run && run.cleared ? run.rewards.filter((r) => r.ducks > 0) : [];
-    this.clearScreen.show(d, rewards.map((r) => `${r.label} +${r.ducks}`).join('   ·   '));
+    this.clearScreen.show(d, rewards);
     if (run?.firstClear) this.maybeUnlockCard(d.level);
     // Ducks bonked on the way or paid for the clear: maybe there's a charge now.
     if (d.ducks + rewards.reduce((a, r) => a + r.ducks, 0) > 0) this.maybeShowSpinBanner(1600);
