@@ -883,18 +883,37 @@ export class UIScene extends Phaser.Scene {
     this.perfectHint.setPosition(w / 2, top + 118);
     this.abilityPill?.setPosition(w / 2, h - 40);
 
-    const titleSize = Phaser.Math.Clamp(w * 0.17, 48, 100);
-    this.titleLayers.forEach((t) => t.setFontSize(titleSize));
-    const cy = this.titleY();
+    // The dock first: on a short screen the logo has to fit in what is left above it.
+    const bottom = h - display.safeBottom();
+    const dockH = Math.min(330, Math.max(290, h * 0.4));
+    const dockTop = bottom - dockH;
+    let titleSize = Phaser.Math.Clamp(w * 0.17, 48, 100);
+    let cy = h * 0.2 + display.safeTop();
+    let showLogo = true;
+    if (h < 500) {
+      // Split screen / landscape: the logo shrinks into the gap between the icon row and the
+      // dock (no tagline), and drops out if even that is too small, so nothing sits on it.
+      const iconBottom = top + 48;
+      const room = dockTop - iconBottom - 6;
+      titleSize = Math.min(titleSize, Math.floor(room * 0.85));
+      showLogo = titleSize >= 26;
+      cy = iconBottom + 3 + room / 2;
+      if (!showLogo && w >= 560) {
+        // Landscape: the icon row has a wide empty middle, so the logo goes there.
+        titleSize = 34;
+        showLogo = true;
+        cy = top + 22;
+      }
+    }
+    this.titleCy = cy;
+    this.titleLayers.forEach((t) => t.setFontSize(titleSize).setVisible(showLogo));
     this.titleLayers.forEach((t) => t.setPosition(w / 2, cy));
+    this.subtitle.setVisible(h >= 500);
     this.subtitle.setPosition(w / 2, cy + titleSize * 0.6);
     this.helpBtn.setPosition(side + 24, top + 22);
     this.recordsBtn.setPosition(side + 24 + 52, top + 22);
 
     // The dock: a dark plate over the bottom of the screen.
-    const bottom = h - display.safeBottom();
-    const dockH = Math.min(330, Math.max(290, h * 0.4));
-    const dockTop = bottom - dockH;
     const dw = Math.min(w - 16, 420);
     this.dock.clear();
     this.dock.fillStyle(0x070b12, 0.9).fillRoundedRect(w / 2 - dw / 2, dockTop, dw, dockH + 40, 28);
@@ -941,8 +960,11 @@ export class UIScene extends Phaser.Scene {
     this.tweens.add({ targets: target, alpha, duration: 220 });
   }
 
+  /** Where the logo sits (set by layout: 20 % down, or squeezed under the icon row on a short screen). */
+  private titleCy = 0;
+
   private titleY() {
-    return display.size(this).h * 0.2 + display.safeTop();
+    return this.titleCy;
   }
 
   /** The main menu: logo, PLAY, SURVIVAL and SKINS. */
