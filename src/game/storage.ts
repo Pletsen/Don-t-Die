@@ -1,5 +1,7 @@
 // Saved in the browser (localStorage), through the helpers in persist.ts.
 import { read, write } from './persist';
+import { ALL_LEVELS } from './levels';
+import { syncReminders } from '../native/bridge';
 
 const KEYS = {
   best: 'dontdie_best_m',
@@ -18,15 +20,29 @@ const KEYS = {
   skin: 'dontdie_skin',
   freeSpins: 'dontdie_free_spins',
   intro: 'dontdie_intro_seen',
+  reminders: 'dontdie_reminders',
 };
 
+/** A saved number: finite and >= 0, else 0 (a hand-edited or damaged save must not break the game). */
+function readCount(key: string, whole: boolean): number {
+  const n = whole ? parseInt(read(key) ?? '', 10) : parseFloat(read(key) ?? '');
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Stars per level id: only known levels, only whole numbers 0-3; anything else is dropped. */
 function readStars(): Record<number, number> {
+  const out: Record<number, number> = {};
   try {
     const parsed = JSON.parse(read(KEYS.stars) ?? '{}');
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return out;
+    const known = new Set(ALL_LEVELS.map((l) => l.id));
+    for (const [id, n] of Object.entries(parsed)) {
+      if (known.has(Number(id)) && Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 3) out[Number(id)] = n as number;
+    }
   } catch {
-    return {};
+    // Broken JSON: start over with no stars.
   }
+  return out;
 }
 
 /**
@@ -45,8 +61,8 @@ const prefersReducedMotion =
 const duckListeners: ((n: number, source: string) => void)[] = [];
 
 export const save = {
-  best: parseFloat(read(KEYS.best) ?? '0') || 0,
-  deaths: parseInt(read(KEYS.deaths) ?? '0', 10) || 0,
+  best: readCount(KEYS.best, false),
+  deaths: readCount(KEYS.deaths, true),
   /** Background music on. */
   music: readSwitch(KEYS.music),
   /** Sound effects on (incl. the recorded duck sounds). */
@@ -57,20 +73,22 @@ export const save = {
   },
   rainbow: read(KEYS.rainbow) === '1',
   /** Rubber ducks banked from cleared bonus universes: the skin currency. */
-  ducks: parseInt(read(KEYS.ducks) ?? '0', 10) || 0,
+  ducks: readCount(KEYS.ducks, true),
   /**
    * Add (or with a negative n, spend) ducks. `source` says where they came
    * from ('level', 'survival', 'daily', 'mission', 'streak', 'refund', 'spin',
    * later 'ad' or 'iap'), so rewards can be tracked and tuned.
    */
   addDucks(n: number, source = 'other') {
+    if (!Number.isFinite(n)) return;
     this.ducks = Math.max(0, this.ducks + n);
     write(KEYS.ducks, String(this.ducks));
     duckListeners.forEach((fn) => fn(n, source));
   },
   /** Free charges of the QUACK REACTOR (rewards from streaks, stars, missions). */
-  freeSpins: parseInt(read(KEYS.freeSpins) ?? '0', 10) || 0,
+  freeSpins: readCount(KEYS.freeSpins, true),
   addFreeSpins(n: number) {
+    if (!Number.isFinite(n)) return;
     this.freeSpins = Math.max(0, this.freeSpins + n);
     write(KEYS.freeSpins, String(this.freeSpins));
   },
@@ -92,7 +110,7 @@ export const save = {
   },
 
   /** Level ids where the warp star has been hit. */
-  warps: new Set<number>((read(KEYS.warps) ?? '').split(',').filter(Boolean).map(Number)),
+  warps: new Set<number>((read(KEYS.warps) ?? '').split(',').filter(Boolean).map(Number).filter(Number.isFinite)),
   recordWarp(levelId: number) {
     this.warps.add(levelId);
     write(KEYS.warps, [...this.warps].join(','));
@@ -102,6 +120,14 @@ export const save = {
   setIntroSeen() {
     this.introSeen = true;
     write(KEYS.intro, '1');
+  },
+  /** Daily Run and streak reminders (native app) are allowed. On unless the player turned them off. */
+  reminders: read(KEYS.reminders) !== '0',
+  /** The reminders switch (for a SETTINGS page): off cancels everything already planned. */
+  setReminders(on: boolean) {
+    this.reminders = on;
+    write(KEYS.reminders, on ? '1' : '0');
+    syncReminders();
   },
   fxReduced: read(KEYS.fxReduced) === null ? prefersReducedMotion : read(KEYS.fxReduced) === '1',
   /** Vibration, on its own switch. Until it is saved, reduced FX sets the default to off. */
@@ -115,7 +141,7 @@ export const save = {
   },
   /** Keeps the best rating. Returns true if this improved it. */
   recordStars(levelId: number, stars: number): boolean {
-    if (stars <= this.starsFor(levelId)) return false;
+    if (!Number.isInteger(stars) || stars > 3 || stars <= this.starsFor(levelId)) return false;
     this.stars[levelId] = stars;
     write(KEYS.stars, JSON.stringify(this.stars));
     return true;
@@ -133,6 +159,7 @@ export const save = {
   },
 
   setBest(v: number) {
+    if (!Number.isFinite(v) || v < 0) return;
     this.best = v;
     write(KEYS.best, String(v));
   },

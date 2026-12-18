@@ -188,7 +188,7 @@ export class TopBar {
 const GUEST_Y = 174;
 const GUEST_H = 74;
 const RUN_H = 236 + GUEST_H + 10;
-const STREAK_H = 170;
+const STREAK_H = 178;
 const MISSION_ROW = 62;
 const MISSIONS_H = 44 + MISSION_ROW * 3 + 6;
 const GAP = 12;
@@ -240,6 +240,12 @@ export class DailyScreen {
   private streakPlate: Phaser.GameObjects.Graphics;
   private flame: Phaser.GameObjects.Graphics;
   private streakTitle: Phaser.GameObjects.Text;
+  /** "BEST STREAK 7", or once after a streak ended: "STREAK ENDED AT 5 DAYS · BEST 5". */
+  private streakNote: Phaser.GameObjects.Text;
+  /** The ended-streak line stays up while the screen is open; it is marked as told when it closes. */
+  private lostLine = '';
+  /** Open right now (refreshes at layout time, before the first visit, must not use up the line). */
+  private open = false;
   private shieldIcon: Phaser.GameObjects.Graphics;
   private shieldText: Phaser.GameObjects.Text;
   private days: Phaser.GameObjects.Graphics;
@@ -262,10 +268,14 @@ export class DailyScreen {
     private scene: Phaser.Scene,
     handlers: { play: () => void; back: () => void },
   ) {
-    this.handlers = handlers;
+    // Leaving the screen (back, or on to a Daily Run) counts as having been told about a lost streak.
+    this.handlers = {
+      play: () => (this.told(), handlers.play()),
+      back: () => (this.told(), handlers.back()),
+    };
     const t = (str: string, o: Parameters<typeof makeText>[4]) => makeText(scene, 0, 0, str, o);
     const caption = (str = '') => t(str, { font: 'mono', size: 11, color: CAPTION, spacing: 1.6 });
-    this.bar = new TopBar(scene, 'DAILY', handlers.back);
+    this.bar = new TopBar(scene, 'DAILY', this.handlers.back);
 
     this.runPlate = scene.add.graphics();
     this.runCaption = caption();
@@ -288,6 +298,7 @@ export class DailyScreen {
     this.streakPlate = scene.add.graphics();
     this.flame = scene.add.graphics();
     this.streakTitle = t('', { size: 18, spacing: 1 }).setOrigin(0, 0.5);
+    this.streakNote = caption().setOrigin(0, 0.5);
     this.shieldIcon = scene.add.graphics();
     this.shieldText = caption().setOrigin(1, 0.5);
     this.todayGlow = scene.add.graphics();
@@ -338,6 +349,7 @@ export class DailyScreen {
       this.streakPlate,
       this.flame,
       this.streakTitle,
+      this.streakNote,
       this.shieldIcon,
       this.shieldText,
       this.todayGlow,
@@ -383,12 +395,13 @@ export class DailyScreen {
     y += RUN_H + GAP;
     this.streakY = y;
     this.streakTitle.setPosition(left + 54, y + 28);
+    this.streakNote.setPosition(left + pad, y + 48);
     this.shieldText.setPosition(-left - pad, y + 28);
     const step = inner / 7;
     for (let i = 0; i < 7; i++) {
       const x = left + pad + step * (i + 0.5);
-      this.dayValue[i].setPosition(x, y + 74);
-      this.dayLabel[i].setPosition(x, y + 98);
+      this.dayValue[i].setPosition(x, y + 80);
+      this.dayLabel[i].setPosition(x, y + 104);
     }
     this.claimedNote.setPosition(0, y + STREAK_H - 32);
 
@@ -542,6 +555,9 @@ export class DailyScreen {
     this.flame.setPosition(left + pad + 14, y + 28);
     setIfChanged(this.streakTitle, st.count > 0 ? `${st.count} DAY STREAK` : 'START A STREAK');
     this.streakTitle.setColor(st.count > 0 ? css.ink : BODY);
+    // A calm note under the title: the streak that ended (told once), else the best one so far.
+    if (this.open && st.endedAt > 0 && !this.lostLine) this.lostLine = `STREAK ENDED AT ${st.endedAt} ${st.endedAt === 1 ? 'DAY' : 'DAYS'} · BEST ${st.best}`;
+    setIfChanged(this.streakNote, this.lostLine || (st.best > 0 ? `BEST STREAK ${st.best}` : ''));
 
     const sg = this.shieldIcon.clear();
     const shieldLabel = st.shieldAtRisk ? 'SHIELD ON' : st.shield > 0 ? 'SHIELD' : 'NO SHIELD';
@@ -555,7 +571,7 @@ export class DailyScreen {
     const glow = this.todayGlow.clear();
     st.track.forEach((d, i) => {
       const x = left + pad + step * (i + 0.5);
-      const cy = y + 74;
+      const cy = y + 80;
       const r = Math.min(19, step / 2 - 3);
       const value = this.dayValue[i];
       setIfChanged(value, d.spins ? 'FREE' : String(d.ducks));
@@ -642,12 +658,29 @@ export class DailyScreen {
     });
   }
 
+  /** The screen is opening: whatever line it showed last time has been seen (also covers leaving by the Android back button). */
+  opened() {
+    this.told();
+    this.open = true;
+  }
+
+  /** The ended-streak line has been seen: mark it told and drop it. */
+  private told() {
+    this.open = false;
+    if (!this.lostLine) return;
+    this.lostLine = '';
+    progress.daily.ackLost();
+  }
+
   private onClaim() {
     const r = progress.claimStreak();
     if (!r) {
       sfx.denied();
       return;
     }
+    const reopen = this.open;
+    this.told();
+    this.open = reopen;
     sfx.newBest();
     // A little pop on the node that was just claimed.
     const node = this.dayValue[r.day - 1];

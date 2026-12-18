@@ -241,9 +241,13 @@ export function showLeaderboard(board: Board) {
 // menu or the level map, see calmMoment) and never during a run or on a death
 // card. At most one per app session. A small record of what was asked is
 // kept with the save.
+//
+// The reminders never go straight to the system dialog: UIScene first shows a
+// small card in the game (reminderCardDue / answerReminders), and only YES
+// opens the system dialog. NOT NOW asks again after a week at the earliest.
 
 const ASKED_KEY = 'dontdie_native_asked';
-const asked: { notifications?: boolean; review?: string } = (() => {
+const asked: { notifications?: boolean; review?: string; notBefore?: number } = (() => {
   try {
     return JSON.parse(localStorage.getItem(ASKED_KEY) ?? '{}') ?? {};
   } catch {
@@ -265,8 +269,9 @@ const want = { notifications: false, review: false };
 let promptedThisSession = false;
 
 /**
- * The player just finished a Daily Run: a good time to offer the reminders
- * (asked once, at the next calm moment; never on first launch).
+ * The player just claimed a streak day or finished a Daily Run: a good time to
+ * offer the reminders (the card comes at the next calm moment, never on first
+ * launch, and not again until the player has answered).
  */
 export function offerReminders() {
   if (!asked.notifications) want.notifications = true;
@@ -281,20 +286,10 @@ export function offerReview() {
   want.review = true;
 }
 
-/** The menu or the level map is showing and nothing is moving: show one pending prompt. */
+/** The menu or the level map is showing and nothing is moving: show the pending rating prompt (if the reminders card isn't taking this session's one slot). */
 export function calmMoment() {
   const p = plugins();
   if (!p || promptedThisSession) return;
-  if (want.notifications && p.LocalNotifications) {
-    want.notifications = false;
-    promptedThisSession = true;
-    asked.notifications = true;
-    rememberAsked();
-    p.LocalNotifications.requestPermissions()
-      .then((r) => r.display === 'granted' && syncReminders())
-      .catch(() => {});
-    return;
-  }
   if (want.review && p.InAppReview) {
     want.review = false;
     void (async () => {
@@ -308,6 +303,54 @@ export function calmMoment() {
   }
 }
 
+const WEEK_MS = 7 * 86_400_000;
+
+/**
+ * Should UIScene show the "remind me?" card now? Only in the native app, when
+ * a claim or Daily Run asked for it, the player hasn't answered YES, the
+ * reminders switch is on, a NOT NOW is over a week old, the system hasn't
+ * decided already, and nothing else was asked this session.
+ */
+export async function reminderCardDue(): Promise<boolean> {
+  const ln = plugins()?.LocalNotifications;
+  if (!ln || !want.notifications || promptedThisSession || asked.notifications) return false;
+  if (reminderSource && !reminderSource().enabled) return false;
+  if (asked.notBefore && Date.now() < asked.notBefore) return false;
+  try {
+    const { display } = await ln.checkPermissions();
+    if (display === 'granted') syncReminders();
+    if (display === 'granted' || display === 'denied') {
+      // Nothing to ask: already allowed, or the system won't show the dialog again.
+      want.notifications = false;
+      return false;
+    }
+  } catch {
+    return false;
+  }
+  return !promptedThisSession;
+}
+
+/** The card is on screen: that is this session's one prompt. */
+export function reminderCardShown() {
+  want.notifications = false;
+  promptedThisSession = true;
+}
+
+/** The player's answer: YES opens the system dialog, NOT NOW waits a week. */
+export function answerReminders(yes: boolean) {
+  if (!yes) {
+    asked.notBefore = Date.now() + WEEK_MS;
+    rememberAsked();
+    return;
+  }
+  asked.notifications = true;
+  rememberAsked();
+  plugins()
+    ?.LocalNotifications?.requestPermissions()
+    .then((r) => r.display === 'granted' && syncReminders())
+    .catch(() => {});
+}
+
 // --- Local notifications: the Daily Run and the streak ---------------------------
 //
 // The Daily Run changes at midnight UTC (game/daily.ts), so every reminder is
@@ -315,13 +358,17 @@ export function calmMoment() {
 //   YOUR DAILY RUN IS READY   ~18:00 local, today (if not played yet) and the
 //                             next two days; a player who stops coming back
 //                             stops hearing from the game after that.
-//   YOUR STREAK ENDS TONIGHT  ~20:00 local on the last day the streak can be
-//                             saved, only for a streak of 2+ days.
+//   YOUR STREAK IS WAITING    ~20:00 local on the last day the streak can be
+//                             saved, only for a streak of 2+ days. Calm
+//                             wording on purpose: facts, no guilt or urgency.
 // The whole plan is rebuilt (cancel + schedule) whenever something changes:
-// at launch, back from the background, after a Daily Run, after a claim.
+// at launch, back from the background, after a Daily Run, after a claim, and
+// when the player flips the reminders switch (save.setReminders).
 
 /** What progress knows, for planning the reminders. */
 export interface ReminderState {
+  /** The player's reminders switch (save.reminders): off means nothing is scheduled. */
+  enabled: boolean;
   /** Today's UTC day number (game/daily.ts dayNumber). */
   today: number;
   /** Today's Daily Run has been played. */
@@ -356,6 +403,7 @@ const clockTime = (ms: number) =>
 /** The reminders to have scheduled right now (pure: easy to test). */
 export function planReminders(s: ReminderState, now = Date.now()) {
   const out: { id: number; title: string; body: string; at: number }[] = [];
+  if (!s.enabled) return out;
   READY_IDS.forEach((id, i) => {
     const day = s.today + i;
     if (i === 0 && s.playedToday) return;
@@ -375,12 +423,11 @@ export function planReminders(s: ReminderState, now = Date.now()) {
       return t >= end - 14 * HOUR && t <= end - HOUR && h >= 8 && h < 22;
     };
     const at = [localTimeIn(s.streakDeadline, 20), end - 3 * HOUR].find(fits);
-    const endHour = new Date(end).getHours();
     if (at !== undefined && at > now + 60_000) {
       out.push({
         id: STREAK_ID,
-        title: endHour >= 18 || endHour < 6 ? 'YOUR STREAK ENDS TONIGHT' : 'YOUR STREAK ENDS SOON',
-        body: `CLAIM DAY ${s.streak + 1} IN DAILY BEFORE ${clockTime(end)} TO KEEP YOUR ${s.streak}-DAY STREAK.`,
+        title: 'YOUR STREAK IS WAITING',
+        body: `DAY ${s.streak + 1} IS READY IN DAILY UNTIL ${clockTime(end)}. YOUR ${s.streak}-DAY STREAK GOES ON.`,
         at,
       });
     }
@@ -408,9 +455,13 @@ export function syncReminders() {
   // One rebuild at a time, so an older plan can never land after a newer one.
   reminderQueue = reminderQueue
     .then(async () => {
+      const state = source();
+      const all = { notifications: [...READY_IDS, STREAK_ID].map((id) => ({ id })) };
+      // Switched off: whatever was planned is cancelled (no permission needed for that).
+      if (!state.enabled) return ln.cancel(all);
       if ((await ln.checkPermissions()).display !== 'granted') return;
-      await ln.cancel({ notifications: [...READY_IDS, STREAK_ID].map((id) => ({ id })) });
-      const plan = planReminders(source());
+      await ln.cancel(all);
+      const plan = planReminders(state);
       if (plan.length === 0) return;
       await ln.schedule({
         // (Android: no exact alarms; Google Play keeps those for alarm clocks.

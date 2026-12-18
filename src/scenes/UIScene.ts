@@ -21,7 +21,7 @@ import { NotifyBanner } from '../ui/NotifyBanner';
 import { readJSON, writeJSON } from '../game/persist';
 import { TEX, DUCK_RES } from '../fx/textures';
 import { renderCard, type CardInfo } from '../ui/shareCard';
-import { calmMoment, leaveApp, onAppState, onBackButton, share } from '../native/bridge';
+import { answerReminders, calmMoment, leaveApp, onAppState, onBackButton, reminderCardDue, reminderCardShown, share } from '../native/bridge';
 import { todaysGuest } from '../game/guest';
 import { gacha } from '../game/gacha';
 import { Coach, type CardSpec, type TourStep } from '../ui/Coach';
@@ -756,6 +756,7 @@ export class UIScene extends Phaser.Scene {
     sfx.swoosh();
     if (fromRun) this.game.events.emit(EV.menu);
     this.fadeIn(this.scrim, 0.85);
+    this.daily.opened();
     this.daily.refresh();
     this.daily.root.setVisible(true).setAlpha(0);
     this.fadeIn(this.daily.root);
@@ -1178,6 +1179,48 @@ export class UIScene extends Phaser.Scene {
     const mode = this.mode;
     this.time.delayedCall(1200, () => this.mode === mode && calmMoment());
     this.time.delayedCall(900, () => this.flushCards());
+    void this.maybeReminderCard(mode);
+  }
+
+  private reminderAsking = false;
+
+  /**
+   * Native app: after a claimed streak day (or a Daily Run), a small card asks
+   * before the system dialog does. YES opens the system dialog; NOT NOW asks
+   * again after a week at the earliest. Only on the menu or the level map, only
+   * if nothing else is showing, at most once per session.
+   */
+  private async maybeReminderCard(mode: Mode) {
+    if (this.reminderAsking) return;
+    this.reminderAsking = true;
+    if (!(await reminderCardDue())) {
+      this.reminderAsking = false;
+      return;
+    }
+    this.time.delayedCall(1800, () => {
+      this.reminderAsking = false;
+      if (this.mode !== mode || this.coach.active) return;
+      this.offerCard({
+        title: 'REMINDERS',
+        color: palette.cyan,
+        art: (sc) => {
+          // A little bell that rings now and then.
+          const g = sc.add.graphics();
+          g.fillStyle(0xffd21f, 1).fillCircle(0, -6, 6).fillRoundedRect(-30, 16, 60, 8, 4);
+          g.fillStyle(0xffd21f, 1).beginPath().arc(0, 14, 28, Math.PI, 0).closePath().fillPath();
+          g.fillStyle(0xffffff, 0.28).fillRoundedRect(-17, -2, 7, 14, 3);
+          g.fillStyle(0xe0a800, 1).fillCircle(0, 30, 6);
+          const root = sc.add.container(0, -8, [g]);
+          return { root, update: (t) => root.setRotation(Math.sin(t * 9) * 0.22 * Math.max(0, Math.cos(t * 1.6))) };
+        },
+        body: 'REMIND ME WHEN THE NEXT\nDAILY RUN IS READY?',
+        note: 'A QUIET NUDGE NOW AND THEN.\nYOU CAN TURN IT OFF ANY TIME.',
+        primary: { label: 'YES', onPress: () => answerReminders(true) },
+        secondary: { label: 'NOT NOW', onPress: () => answerReminders(false) },
+        back: 'secondary',
+        onOpen: () => reminderCardShown(),
+      });
+    });
   }
 
   /** HOW TO PLAY: animated cards explaining the game. */
