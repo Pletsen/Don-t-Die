@@ -184,12 +184,16 @@ export class NotifyBanner {
   setBar(on: boolean) {
     if (on === this.bar) return;
     this.bar = on;
-    if (!this.showing) return;
+    // A banner on its way out must finish leaving (killing that tween would
+    // strand it on screen and block the queue).
+    if (!this.showing || this.hiding) return;
     this.scene.tweens.killTweensOf(this.root);
     this.scene.tweens.add({ targets: this.root, y: this.restY(), duration: 180, ease: 'Cubic.easeOut' });
   }
 
   private bar = false;
+  /** The leaving animation is running (see setBar). */
+  private hiding = false;
 
   private restY() {
     // In a run, sit under the HUD's distance readout and the combo badge
@@ -213,6 +217,7 @@ export class NotifyBanner {
       return;
     }
     this.showing = true;
+    this.hiding = false;
     this.draw(n);
     const y = this.restY();
     this.scene.tweens.killTweensOf(this.root);
@@ -233,6 +238,7 @@ export class NotifyBanner {
   }
 
   private hide() {
+    this.hiding = true;
     this.scene.tweens.killTweensOf(this.root);
     this.scene.tweens.add({
       targets: this.root,

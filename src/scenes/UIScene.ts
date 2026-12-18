@@ -60,13 +60,18 @@ const INTRO_KEYS = { normal: 'dontdie_intro_normal', hard: 'dontdie_intro_hard',
 /** Bright party colours that all read well on black (no deep blue). */
 const PARTY_COLORS = [0xffd21f, 0xff9a2e, 0xff5cb8, 0x2be8ff, 0x7cff6b];
 
+/** A saved list of numbers; anything else (a hand-edited or damaged save) counts as empty. */
+function listOfNumbers(v: unknown): number[] {
+  return Array.isArray(v) ? v.filter((n): n is number => typeof n === 'number' && Number.isFinite(n)) : [];
+}
+
 function setIfChanged(t: { text: string; setText(s: string): unknown }, s: string) {
   if (t.text !== s) t.setText(s);
 }
 
 export class UIScene extends Phaser.Scene {
   private mode: Mode = 'menu';
-  private tipsSeen = new Set<number>(readJSON<number[]>(TIPS_KEY, []));
+  private tipsSeen = new Set<number>(listOfNumbers(readJSON<unknown>(TIPS_KEY, [])));
   /** The level being played, or null for survival. */
   private level: number | null = null;
   /** Ignore background taps until this time, so a panicked tap doesn't skip a screen. */
