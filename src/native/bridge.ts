@@ -302,8 +302,9 @@ export function calmMoment() {
 //   YOUR DAILY RUN IS READY   ~18:00 local, today (if not played yet) and the
 //                             next two days; a player who stops coming back
 //                             stops hearing from the game after that.
-//   YOUR STREAK ENDS TONIGHT  ~20:00 local on the last day the streak can be
-//                             saved, only for a streak of 2+ days.
+//   YOUR STREAK IS WAITING    ~20:00 local on the last day the streak can be
+//                             saved, only for a streak of 2+ days. Calm
+//                             wording on purpose: facts, no guilt or urgency.
 // The whole plan is rebuilt (cancel + schedule) whenever something changes:
 // at launch, back from the background, after a Daily Run, after a claim.
 
@@ -362,12 +363,11 @@ export function planReminders(s: ReminderState, now = Date.now()) {
       return t >= end - 14 * HOUR && t <= end - HOUR && h >= 8 && h < 22;
     };
     const at = [localTimeIn(s.streakDeadline, 20), end - 3 * HOUR].find(fits);
-    const endHour = new Date(end).getHours();
     if (at !== undefined && at > now + 60_000) {
       out.push({
         id: STREAK_ID,
-        title: endHour >= 18 || endHour < 6 ? 'YOUR STREAK ENDS TONIGHT' : 'YOUR STREAK ENDS SOON',
-        body: `CLAIM DAY ${s.streak + 1} IN DAILY BEFORE ${clockTime(end)} TO KEEP YOUR ${s.streak}-DAY STREAK.`,
+        title: 'YOUR STREAK IS WAITING',
+        body: `DAY ${s.streak + 1} IS READY IN DAILY UNTIL ${clockTime(end)}. YOUR ${s.streak}-DAY STREAK GOES ON.`,
         at,
       });
     }
