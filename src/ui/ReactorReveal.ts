@@ -227,6 +227,7 @@ export class ReactorReveal {
     this.clock += dt;
     if (!p) return;
     this.from = from;
+    this.reducedNow = reduced;
     const t = now;
     const slow = t < this.slowUntil ? 0.22 : 1;
     const s = (dt / 1000) * slow;
@@ -484,7 +485,7 @@ export class ReactorReveal {
       this.screenFlashOn(color, reduced ? 0.08 : 0.26, 0.4);
     }
     if (rank === 3) {
-      cam.shake(reduced ? 300 : 850, reduced ? 0.003 : 0.015);
+      if (!reduced) cam.shake(850, 0.015);
       this.screenFlashOn(0xfff2c0, reduced ? 0.15 : 0.45, 0.6);
       shopSfx.slowmo();
     }
@@ -762,7 +763,17 @@ export class ReactorReveal {
     r.spin = spin;
   }
 
+  /** Last full-screen flash (clock ms) and whether reduced FX is on (set in update). */
+  private lastScreenFlash = -1e9;
+  private reducedNow = false;
+
   private screenFlashOn(color: number, alpha: number, life: number) {
+    // Photosensitivity: at most 0.4 alpha (0.25 in reduced FX, and shorter),
+    // and never more than 3 flashes a second.
+    if (this.clock - this.lastScreenFlash < 334) return;
+    this.lastScreenFlash = this.clock;
+    alpha = Math.min(alpha, this.reducedNow ? 0.25 : 0.4);
+    if (this.reducedNow) life = Math.min(life, 0.25);
     this.screenFlash.setVisible(true).setFillStyle(color, 1).setAlpha(alpha);
     this.screenFlashA = alpha;
     this.screenFlashAge = 0;
