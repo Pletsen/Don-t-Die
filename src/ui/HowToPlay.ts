@@ -550,7 +550,7 @@ export class HowToPlay {
     for (let i = 0; i < n; i++) {
       const x = (i - (n - 1) / 2) * 16;
       if (i === this.index) g.fillStyle(this.cards[i].color, 1).fillCircle(x, 0, 5);
-      else g.fillStyle(0x2a3644, 1).fillCircle(x, 0, 3.5);
+      else g.fillStyle(0x566a7c, 1).fillCircle(x, 0, 3.5);
     }
   }
 

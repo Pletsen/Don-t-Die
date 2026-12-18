@@ -20,7 +20,7 @@ export const CAPTION = '#8fa3b5';
 export const BODY = '#c9d6e2';
 const PLATE = 0x0a0f18;
 const LINE = 0x1c2a3a;
-const DIM = 0x34414f;
+const DIM = 0x566a7c;
 
 export function setIfChanged(t: Phaser.GameObjects.Text, s: string) {
   if (t.text !== s) t.setText(s);
@@ -305,7 +305,7 @@ export class DailyScreen {
     this.missionsNote = t('', { font: 'mono', size: 12, weight: '700', color: GOLD_CSS, spacing: 1 }).setOrigin(1, 0);
     for (let i = 0; i < 3; i++) {
       const rerollIcon = scene.add.graphics();
-      const hit = scene.add.zone(0, 0, 44, 44).setInteractive({ useHandCursor: true });
+      const hit = scene.add.zone(0, 0, 48, 48).setInteractive({ useHandCursor: true });
       const reroll = scene.add.container(0, 0, [rerollIcon, hit]);
       hit.on('pointerdown', () => this.onReroll(i));
       this.rows.push({
@@ -601,7 +601,7 @@ export class DailyScreen {
         value.setColor(GOLD_CSS);
       } else {
         dg.fillStyle(0x111a26, 1).fillCircle(x, cy, r);
-        dg.lineStyle(1.5, d.spins ? palette.magenta : 0x2a3644, 1).strokeCircle(x, cy, r);
+        dg.lineStyle(1.5, d.spins ? palette.magenta : 0x566a7c, 1).strokeCircle(x, cy, r);
         value.setColor(d.spins ? css.magenta : CAPTION);
       }
       // Join the claimed days with a gold line.

@@ -145,6 +145,7 @@ export class UIScene extends Phaser.Scene {
   private flavorText!: Phaser.GameObjects.Text;
   /** After a Daily Run: "LIKE <GUEST>? FIRE UP THE REACTOR", opens the shop. */
   private guestLink!: Phaser.GameObjects.Text;
+  private guestHit!: Phaser.GameObjects.Zone;
   // CONTINUE on the death card (levels only: GameScene decides when it's on offer).
   private continueBtn!: Button;
   private continueRing!: Phaser.GameObjects.Graphics;
@@ -455,7 +456,7 @@ export class UIScene extends Phaser.Scene {
     const color = skin.glow;
     const g = this.abilityBg.clear();
     g.fillStyle(0x0a0e14, 0.72).fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
-    g.lineStyle(1.5, state === 'used' || state === 'recharging' ? 0x2a3644 : color, state === 'active' ? 1 : 0.7);
+    g.lineStyle(1.5, state === 'used' || state === 'recharging' ? 0x566a7c : color, state === 'active' ? 1 : 0.7);
     g.strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
     if (state === 'active') {
       g.fillStyle(color, 0.28).fillRoundedRect(-w / 2 + 3, -h / 2 + 3, Math.max(h - 6, (w - 6) * frac), h - 6, (h - 6) / 2);
@@ -805,7 +806,9 @@ export class UIScene extends Phaser.Scene {
     this.tipText.setWordWrapWidth(270);
     this.flavorText = this.text(0, 0, '', { size: 14, color: css.magenta, spacing: 1.2 }).setOrigin(0.5);
     this.guestLink = this.text(0, 0, '', { size: 13, color: '#ffd21f', spacing: 1.2 }).setOrigin(0.5).setVisible(false);
-    this.guestLink.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+    // The link is one line of text: its tap zone is a separate 48 dp tall rectangle round it.
+    this.guestHit = this.add.zone(0, 0, 10, 48).setInteractive({ useHandCursor: true });
+    this.guestHit.on('pointerdown', () => {
       if (this.mode !== 'dead' || !this.guestLink.visible || this.over.getData('inactive')) return;
       sfx.unlock();
       sfx.click();
@@ -843,6 +846,7 @@ export class UIScene extends Phaser.Scene {
       this.tipText,
       this.flavorText,
       this.guestLink,
+      this.guestHit,
       this.continueBtn,
       this.continueRing,
       this.continueDuck,
@@ -1585,7 +1589,7 @@ export class UIScene extends Phaser.Scene {
     parts.push([this.timeText, 26], [this.bestText, 26]);
     if (hasTip) parts.push([this.tipText, 50]);
     if (hasFlavor) parts.push([this.flavorText, 28]);
-    if (this.guestLink.visible) parts.push([this.guestLink, 30]);
+    if (this.guestLink.visible) parts.push([this.guestLink, 42]);
     const offer = this.continueBtn.visible;
     if (offer) parts.push([this.continueBtn, 62], [this.continueNote, 22]);
     parts.push([this.retryPill, 78], [this.overLevels, 56]);
@@ -1596,6 +1600,9 @@ export class UIScene extends Phaser.Scene {
       obj.setPosition(cx, y + hgt / 2);
       y += hgt;
     }
+    // The guest link's tap zone follows its text.
+    this.guestHit.setPosition(this.guestLink.x, this.guestLink.y).setSize(this.guestLink.width + 24, 48);
+    if (this.guestHit.input) this.guestHit.input.enabled = this.guestLink.visible;
     if (level) this.overBar.setX(cx);
     this.tipText.setWordWrapWidth(270);
     const btnY = this.overLevels.y;

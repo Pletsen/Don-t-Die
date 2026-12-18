@@ -61,6 +61,7 @@ export class Coach {
   private readonly bubbleBody: Phaser.GameObjects.Text;
   private readonly bubbleFoot: Phaser.GameObjects.Text;
   private readonly skip: Phaser.GameObjects.Text;
+  private readonly skipHit: Phaser.GameObjects.Zone;
   private readonly ring: Phaser.GameObjects.Graphics;
 
   private queue: CardSpec[] = [];
@@ -100,12 +101,14 @@ export class Coach {
     this.bubbleBody = makeText(scene, 0, 0, '', { size: 13, spacing: 0.3 }).setOrigin(0, 0).setLineSpacing(3);
     this.bubbleFoot = makeText(scene, 0, 0, '', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 1 }).setOrigin(0, 0.5);
     this.skip = makeText(scene, 0, 0, 'SKIP', { font: 'mono', size: 12, weight: '700', color: '#8fa3b5', spacing: 2 }).setOrigin(1, 0.5);
-    this.skip.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+    // SKIP is a few letters: the tap zone is a separate 64 x 48 dp rectangle around them.
+    this.skipHit = add.zone(0, 0, 64, 48).setInteractive({ useHandCursor: true });
+    this.skipHit.on('pointerdown', () => {
       if (this.scene.time.now < this.armedAt) return;
       sfx.click();
       this.endTour();
     });
-    this.bubble = add.container(0, 0, [this.bubblePlate, this.bubbleTitle, this.bubbleBody, this.bubbleFoot, this.skip]).setVisible(false);
+    this.bubble = add.container(0, 0, [this.bubblePlate, this.bubbleTitle, this.bubbleBody, this.bubbleFoot, this.skip, this.skipHit]).setVisible(false);
 
     this.root = add.container(0, 0, [this.blocker, this.dim, this.ring, this.card, this.bubble]).setDepth(950).setVisible(false);
   }
@@ -350,11 +353,13 @@ export class Coach {
     this.bubbleBody.setText(s.body).setWordWrapWidth(bw - 32);
     this.bubbleFoot.setText(this.step < this.steps.length - 1 ? `TAP TO CONTINUE  ·  ${this.step + 1}/${this.steps.length}` : `TAP TO FINISH  ·  ${this.step + 1}/${this.steps.length}`);
     this.skip.setVisible(this.step < this.steps.length - 1);
+    if (this.skipHit.input) this.skipHit.input.enabled = this.skip.visible;
     const bh = 16 + this.bubbleTitle.height + 6 + this.bubbleBody.height + 14 + 16 + 12;
     this.bubbleTitle.setPosition(-bw / 2 + 16, 16);
     this.bubbleBody.setPosition(-bw / 2 + 16, 16 + this.bubbleTitle.height + 6);
     this.bubbleFoot.setPosition(-bw / 2 + 16, bh - 20);
     this.skip.setPosition(bw / 2 - 16, bh - 20);
+    this.skipHit.setPosition(bw / 2 - 16 - 22, bh - 20);
     const above = y1 - 18 - bh > display.safeTop() + 8;
     const by = above ? y1 - 18 - bh : y2 + 18;
     const bx = Phaser.Math.Clamp(r.x, 12 + bw / 2, w - 12 - bw / 2);

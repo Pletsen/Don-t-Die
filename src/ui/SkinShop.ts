@@ -381,6 +381,8 @@ export class SkinShop {
 
     const scale = Math.min(1, avail / y);
     this.root.setScale(scale).setPosition(w / 2, top + Math.max(0, (avail - y * scale) / 2));
+    // BACK is drawn 84x34; its tap zone is 48 dp tall on screen however far the page is scaled.
+    this.back.setHit(84, 48 / scale);
 
     // The reveal fills the screen and is centred on it, whatever the root's scale.
     // Its units are screen pixels, unless the screen is too short for the

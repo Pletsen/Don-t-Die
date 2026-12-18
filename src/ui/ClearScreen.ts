@@ -243,7 +243,7 @@ export class ClearScreen {
     // FLAWLESS waits for the third star to land.
     this.hint.setAlpha(d.stars === 3 && d.previousStars < 3 ? 0 : 1);
     this.starSlots.clear();
-    for (let i = 0; i < 3; i++) drawStar(this.starSlots, (i - 1) * STAR_GAP, 0, STAR_R, 0x2a3644, true);
+    for (let i = 0; i < 3; i++) drawStar(this.starSlots, (i - 1) * STAR_GAP, 0, STAR_R, 0x6a7f92, true);
 
     this.root.setVisible(true).setAlpha(0);
     this.scene.tweens.add({ targets: this.root, alpha: 1, duration: 250 });
