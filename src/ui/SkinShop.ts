@@ -9,7 +9,7 @@ import { abilityFor } from '../game/abilities';
 import { sfx } from '../audio/Sfx';
 import { skinVoices } from '../audio/skinVoices';
 import { TEX, DUCK_RES } from '../fx/textures';
-import { makeButton, makeText, type Button } from './widgets';
+import { GLOW_PAD, makeButton, makeText, type Button } from './widgets';
 import { BAY, Q, SHOP_TEX, TILE_IN, TILE_TEX, ensureShopTextures, safeBottom } from './shopTextures';
 import { shopSfx } from './shopSfx';
 import { CREAK, QuackReactor, STAGE_IN, TEASE_CHANCE, crossed, makePlan, overloadAt, type Plan } from './QuackReactor';
@@ -310,8 +310,12 @@ export class SkinShop {
     const left = -width / 2;
     let y = 0;
     this.back.setPosition(left + 42, y + 17);
-    this.logoTop.setPosition(0, y - 1);
-    this.title.setPosition(0, y + 23);
+    // The title sits between BACK and the duck counter; on a narrow phone it moves to the gap's middle and shrinks to fit.
+    const gapL = left + 84 + 6;
+    const gapR = -left - 52 - this.chip.displayWidth / 2 - 6;
+    const tScale = Math.min(1, (gapR - gapL) / Math.max(1, this.title.width - GLOW_PAD * 2));
+    this.title.setScale(tScale).setPosition(Math.min(0, (gapL + gapR) / 2), y + 23);
+    this.logoTop.setPosition(this.title.x, y - 1);
     this.chip.setPosition(-left - 52, y + 17);
     this.balance.setPosition(-left - 12, y + 17);
     this.freeNote.setPosition(-left - 52, y + 36);
@@ -325,7 +329,7 @@ export class SkinShop {
     // The bay is a little wider than the rest and as big as the screen allows:
     // up to the full width, but on short phones no taller than it used to be
     // (BAY_MIN_H), so the collection doesn't shrink for it.
-    const rest = 46 + 26 + 40 + 17 + 36 + 16 + gridH + 6 + 60;
+    const rest = 46 + 26 + 40 + 17 + 40 + 16 + gridH + 6 + 60;
     const fitW = Math.min(1.06, (w - 16) / BAY.W);
     const bayScale = Math.max(Math.min(fitW, BAY_MIN_H / BAY.H), Math.min(fitW, (avail - rest) / BAY.H));
     this.bayScale = bayScale;
@@ -340,7 +344,7 @@ export class SkinShop {
     // The rule line may run to two lines (the guarantees): it hangs from y - 8, one line sits where a centred one did.
     this.rule.setPosition(0, y - 8);
     this.message.setPosition(0, y);
-    y += 36;
+    y += 40;
 
     this.collectionLabel.setPosition(left, y);
     let cx = -left;
