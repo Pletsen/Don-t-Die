@@ -619,7 +619,7 @@ export class UIScene extends Phaser.Scene {
     this.titleLayers = [magenta, cyan, main];
 
     this.subtitle = this.text(0, 0, 'ONE TAP. ALWAYS RIGHT.', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 4 }).setOrigin(0.5);
-    this.statsLine = this.text(0, 0, '', { font: 'mono', size: 11, color: '#8fa3b5', spacing: 1.2 }).setOrigin(0.5);
+    this.statsLine = this.text(0, 0, '', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 1 }).setOrigin(0.5).setAlign('center').setLineSpacing(5);
 
     // Main menu: the game opens here. The demo run plays in the top half,
     // behind the logo; the buttons sit on a dark dock in the bottom half.
@@ -956,13 +956,15 @@ export class UIScene extends Phaser.Scene {
     this.title.setVisible(true).setAlpha(0);
     this.fadeIn(this.title);
     if (!this.logoLit) this.igniteLogo();
-    // Stars of the main game; before NORMAL opens, EASY's.
+    // Stars of the main game; before NORMAL opens, EASY's. The set is named
+    // (Records counts all three sets, so a bare "0 / 60" looked like a mismatch).
     const easyOnly = save.totalStars() === 0 && !setUnlocked('normal');
-    const stars = easyOnly ? save.easyStars() : save.totalStars();
-    const parts = [`${stars} / ${LEVELS.length * 3} STARS`, `${save.ducks} DUCKS`];
-    if (save.hardStars() > 0) parts.splice(1, 0, `${save.hardStars()} HARD`);
-    if (save.best > 0) parts.push(`BEST ${save.best.toFixed(0)} M`);
-    this.statsLine.setText(parts.join('   ·   '));
+    const starLine = easyOnly
+      ? `EASY ${save.easyStars()} / ${LEVELS_OF.easy.length * 3} STARS`
+      : `NORMAL ${save.totalStars()} / ${LEVELS.length * 3} STARS` + (save.hardStars() > 0 ? `   ·   HARD ${save.hardStars()}` : '');
+    const rest = [`${save.ducks} DUCKS`];
+    if (save.best > 0) rest.push(`BEST ${save.best.toFixed(0)} M`);
+    this.statsLine.setText(`${starLine}\n${rest.join('   ·   ')}`);
     this.fitStatsLine();
     this.calmSoon();
     this.maybeMenuTour();
