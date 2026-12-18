@@ -3,6 +3,7 @@ import { save } from './storage';
 import type { HazardKind } from './Track';
 import type { Placement } from './levels';
 import type { ProgressHooks } from './progress';
+import { read, write } from './persist';
 
 // The Daily Run, the daily streak and the daily-run milestones.
 //
@@ -12,8 +13,68 @@ import type { ProgressHooks } from './progress';
 
 const DAY_MS = 86_400_000;
 
-/** Days since 1970-01-01 (UTC). */
-export const dayNumber = (ms = Date.now()) => Math.floor(ms / DAY_MS);
+// --- Clock protection --------------------------------------------------------
+//
+// Daily rewards hang on the calendar day, and the phone's clock is the
+// player's to change. Two simple rules keep a changed clock from paying twice
+// or from costing an honest player their streak:
+//
+//  1. The day never goes backwards. The highest day ever seen is saved
+//     (`seen`); "today" is never lower than that. A clock set back does
+//     nothing: no second claim, no streak reset, no new missions.
+//  2. While the app is open, the day follows the monotonic clock
+//     (performance.now), not Date.now. A jump in Date.now that the monotonic
+//     clock didn't see (someone moving the date forward and tapping CLAIM
+//     again) is ignored. When the app comes back to the foreground the clock is
+//     read afresh, so a real night's sleep still gives a new day.
+//
+// What it does not cover: setting the date forward while the app is in the
+// background (or before the first start) is indistinguishable from a real day
+// passing, so that gives one reward per step. Without a server, that can't be
+// told apart; it takes effort for 5-15 ducks and nothing is sold.
+
+const SEEN_KEY = 'dontdie_day_seen';
+/** A wall clock this far from the monotonic one has been moved (NTP fixes are far smaller). */
+const DRIFT_MS = 120_000;
+/** A saved day this far ahead of the clock is a clock error long ago, not a real future: forget it. */
+const MAX_AHEAD_DAYS = 30;
+
+let seen = Math.max(0, parseInt(read(SEEN_KEY) ?? '', 10) || 0);
+let anchor = { wall: Date.now(), perf: performance.now() };
+
+const monotonicNow = () => anchor.wall + (performance.now() - anchor.perf);
+
+/** The game's "now" in ms: Date.now, unless it jumped while the app was open. */
+export function gameNow(): number {
+  const wall = Date.now();
+  const mono = monotonicNow();
+  return Math.abs(wall - mono) <= DRIFT_MS ? wall : mono;
+}
+
+/** Today's UTC day number as the game counts it: never lower than any day seen before. */
+function gameDay(): number {
+  const d = Math.floor(gameNow() / DAY_MS);
+  if (seen > d + MAX_AHEAD_DAYS || d > seen || seen === 0) {
+    seen = d;
+    write(SEEN_KEY, String(seen));
+  }
+  return Math.max(d, seen);
+}
+
+/** Back in the foreground: read the clock afresh (forward only; a clock set back is ignored). */
+function reanchor() {
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const wall = Date.now();
+  if (wall >= monotonicNow()) anchor = { wall, perf: performance.now() };
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', reanchor);
+  window.addEventListener('focus', reanchor);
+  window.addEventListener('pageshow', reanchor);
+}
+
+/** Days since 1970-01-01 (UTC). Without an argument: today, as the game counts it. */
+export const dayNumber = (ms?: number) => (ms === undefined ? gameDay() : Math.floor(ms / DAY_MS));
 
 /** 'YYYY-MM-DD' (UTC) for a day number. */
 export function dayKey(day = dayNumber()): string {
@@ -27,7 +88,8 @@ export const todayKey = () => dayKey();
 export const keyToDay = (key: string) => Math.floor(Date.parse(`${key}T00:00:00Z`) / DAY_MS);
 
 /** Milliseconds until the next UTC midnight (when the daily content resets). */
-export const msToNextDay = (ms = Date.now()) => (dayNumber(ms) + 1) * DAY_MS - ms;
+export const msToNextDay = (ms?: number) =>
+  ms === undefined ? Math.max(0, (gameDay() + 1) * DAY_MS - gameNow()) : (dayNumber(ms) + 1) * DAY_MS - ms;
 
 /** "05:12:33" */
 export function formatCountdown(ms: number): string {
@@ -367,11 +429,18 @@ export class Daily {
 
   // --- Streak --------------------------------------------------------------------
 
+  /** A last claim far in the future is an old clock error: count it as today's claim, no free claim and no lost streak. */
+  private repair(today: number) {
+    const s = this.data.streak;
+    if (s.lastDay > today + MAX_AHEAD_DAYS) s.lastDay = today;
+  }
+
   /** The streak as shown on the Daily screen. */
   streak(): StreakView {
     const s = this.data.streak;
     const today = dayNumber();
-    const claimedToday = s.lastDay === today;
+    this.repair(today);
+    const claimedToday = s.lastDay >= today;
     const gap = s.lastDay < 0 ? Infinity : today - s.lastDay;
     // Still alive: claimed today or yesterday, or one missed day a shield covers.
     const alive = claimedToday || gap === 1 || (gap === 2 && s.shield > 0);
@@ -402,7 +471,9 @@ export class Daily {
   claim(): { day: number; ducks: number; spins: number; count: number; usedShield: boolean } | null {
     const s = this.data.streak;
     const today = dayNumber();
-    if (s.lastDay === today) return null;
+    this.repair(today);
+    // Same day (or a clock that went back): never a second reward.
+    if (s.lastDay >= today) return null;
     const gap = s.lastDay < 0 ? Infinity : today - s.lastDay;
     let usedShield = false;
     if (gap === 1) s.count++;
