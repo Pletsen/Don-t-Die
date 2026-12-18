@@ -304,6 +304,8 @@ export interface StreakData {
   best: number;
   /** Lifetime claims. */
   claims: number;
+  /** The `lastDay` whose lost streak the Daily screen has already told the player about. */
+  lostSeen?: number;
 }
 
 export interface DailyData {
@@ -332,6 +334,8 @@ export interface StreakView {
   /** A shield would be used up by today's claim. */
   shieldAtRisk: boolean;
   best: number;
+  /** A streak that just ended and hasn't been mentioned yet: how many days it reached (0 = nothing to say). */
+  endedAt: number;
   /** 0..6: today's position in the 7-day track. */
   todayIndex: number;
   /** The reward today's claim gives (or gave). */
@@ -461,10 +465,19 @@ export class Daily {
       shield: s.shield,
       shieldAtRisk: !claimedToday && gap === 2 && s.shield > 0,
       best: s.best,
+      endedAt: !alive && s.count >= 2 && s.lostSeen !== s.lastDay ? s.count : 0,
       todayIndex,
       reward: STREAK_REWARDS[todayIndex],
       track,
     };
+  }
+
+  /** The Daily screen has told the player about the streak that ended: don't say it again. */
+  ackLost() {
+    const s = this.data.streak;
+    if (s.lostSeen === s.lastDay) return;
+    s.lostSeen = s.lastDay;
+    this.hooks.dirty();
   }
 
   /** Claim today's streak reward. Returns what was paid, or null if already claimed. */

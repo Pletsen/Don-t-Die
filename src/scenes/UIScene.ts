@@ -731,6 +731,7 @@ export class UIScene extends Phaser.Scene {
     sfx.swoosh();
     if (fromRun) this.game.events.emit(EV.menu);
     this.fadeIn(this.scrim, 0.85);
+    this.daily.opened();
     this.daily.refresh();
     this.daily.root.setVisible(true).setAlpha(0);
     this.fadeIn(this.daily.root);
