@@ -155,7 +155,7 @@ export class SkinShop {
   ) {
     ensureShopTextures(scene);
     const add = scene.add;
-    this.logoTop = makeText(scene, 0, 0, 'QUACK', { size: 12, color: '#ffd21f', spacing: 7 }).setOrigin(0.5, 0);
+    this.logoTop = makeText(scene, 0, 0, 'QUACK', { size: 12.5, color: '#ffd21f', spacing: 7 }).setOrigin(0.5, 0);
     this.title = makeText(scene, 0, 0, 'REACTOR', { size: 21, spacing: 2, glow: css.magenta }).setOrigin(0.5);
     this.back = makeButton(scene, {
       label: 'BACK',
@@ -171,7 +171,7 @@ export class SkinShop {
     this.chip = add.image(0, 0, SHOP_TEX.chip).setScale(1 / Q);
     this.balanceIcon = add.image(0, 0, TEX.duck).setScale(0.26 / DUCK_RES);
     this.balance = makeText(scene, 0, 0, '0', { font: 'mono', size: 15, weight: '700', color: '#ffd21f' }).setOrigin(1, 0.5);
-    this.freeNote = makeText(scene, 0, 0, '', { font: 'mono', size: 12, weight: '700', color: '#ffd21f', spacing: 1 }).setOrigin(0.5, 0);
+    this.freeNote = makeText(scene, 0, 0, '', { font: 'mono', size: 12.5, weight: '700', color: '#ffd21f', spacing: 1 }).setOrigin(0.5, 0);
 
     // --- Reactor ----------------------------------------------------------
     this.reactor = new QuackReactor(scene);
@@ -191,11 +191,11 @@ export class SkinShop {
       this.odds.push(t);
     }
     this.odds.forEach((t) => t.setData('x', (t.getData('x') as number) - (ox - 14) / 2));
-    this.rule = makeText(scene, 0, 0, '', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 0.2 }).setOrigin(0.5, 0).setAlign('center').setLineSpacing(2);
-    this.message = makeText(scene, 0, 0, '', { font: 'mono', size: 12, weight: '700', color: css.magenta, spacing: 1 }).setOrigin(0.5).setAlpha(0);
+    this.rule = makeText(scene, 0, 0, '', { font: 'mono', size: 12.5, color: '#8fa3b5', spacing: 0 }).setOrigin(0.5, 0).setAlign('center').setLineSpacing(2);
+    this.message = makeText(scene, 0, 0, '', { font: 'mono', size: 12.5, weight: '700', color: css.magenta, spacing: 1 }).setOrigin(0.5).setAlpha(0);
 
     // --- Collection -------------------------------------------------------
-    this.collectionLabel = makeText(scene, 0, 0, '', { font: 'mono', size: 12, weight: '700', color: css.ink, spacing: 1.2 }).setOrigin(0, 0.5);
+    this.collectionLabel = makeText(scene, 0, 0, '', { font: 'mono', size: 12.5, weight: '700', color: css.ink, spacing: 1 }).setOrigin(0, 0.5);
     this.rarityDots = add.graphics();
     for (const r of RARITY_ORDER) {
       this.rarityCounts.push(makeText(scene, 0, 0, '', { font: 'mono', size: 13, weight: '700', color: RARITIES[r].css }).setOrigin(1, 0.5));
@@ -212,7 +212,7 @@ export class SkinShop {
       this.tiles.push({ skin, root, worn, frame, sil, img, sticker, hit, look: '' });
     }
     this.infoTitle = makeText(scene, 0, 0, '', { size: 15, spacing: 1 }).setOrigin(0.5, 0);
-    this.infoBody = makeText(scene, 0, 0, '', { size: 12, color: css.ink, spacing: 0.3 }).setOrigin(0.5, 0).setAlign('center').setLineSpacing(3);
+    this.infoBody = makeText(scene, 0, 0, '', { size: 12.5, color: css.ink, spacing: 0.3 }).setOrigin(0.5, 0).setAlign('center').setLineSpacing(3);
 
     // While a show runs, a tap below the header skips it (once allowed).
     this.skipZone = add.zone(0, 2040, 4000, 4000).setInteractive();
@@ -383,6 +383,8 @@ export class SkinShop {
     this.root.setScale(scale).setPosition(w / 2, top + Math.max(0, (avail - y * scale) / 2));
     // BACK is drawn 84x34; its tap zone is 48 dp tall on screen however far the page is scaled.
     this.back.setHit(84, 48 / scale);
+    // The bay's small labels stay 12 px on the glass however small the bay is drawn (up to 20 % bigger).
+    this.reactor.setTextScale(Math.round(Math.min(1.2, Math.max(1, 1 / (this.bayScale * scale))) * 100) / 100);
 
     // The reveal fills the screen and is centred on it, whatever the root's scale.
     // Its units are screen pixels, unless the screen is too short for the

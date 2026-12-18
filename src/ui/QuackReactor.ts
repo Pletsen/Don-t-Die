@@ -359,28 +359,44 @@ export class QuackReactor {
 
   /** Pity read-out: "EPIC IN 9 · LEGENDARY IN 37" (charges until one is guaranteed) with a meter each. */
   setPity(epicIn: number, legIn: number) {
-    const state = `${epicIn}|${legIn}`;
+    const state = `${epicIn}|${legIn}|${this.textK}`;
     if (state === this.pityState) return;
     this.pityState = state;
+    this.pityNow = [epicIn, legIn];
     // (The full wording, "GUARANTEED WITHIN 15: EPIC OR BETTER", is the line under the odds in SkinShop.)
     this.epicText.setText(epicIn <= 1 ? 'EPIC NEXT!' : `EPIC IN ${epicIn}`);
     this.legText.setText(legIn <= 1 ? 'LEGENDARY NEXT!' : `LEGENDARY IN ${legIn}`);
     const x0 = BAY.strip.x + 9;
     const y = this.epicText.y;
     const g = this.bars.clear();
+    const bw = this.textK > 1 ? 24 : 30;
     const bar = (x: number, frac: number, color: number) => {
-      g.fillStyle(color, 0.18).fillRoundedRect(x, y - 2, 30, 4, 2);
-      g.fillStyle(color, 1).fillRoundedRect(x, y - 2, Math.max(4, 30 * frac), 4, 2);
-      return x + 30;
+      g.fillStyle(color, 0.18).fillRoundedRect(x, y - 2, bw, 4, 2);
+      g.fillStyle(color, 1).fillRoundedRect(x, y - 2, Math.max(4, bw * frac), 4, 2);
+      return x + bw;
     };
     this.epicText.setX(x0);
-    const end = bar(x0 + this.epicText.width + 6, 1 - (epicIn - 1) / (PITY.epic - 1), RARITIES.epic.color);
+    const end = bar(x0 + this.epicText.displayWidth + 6, 1 - (epicIn - 1) / (PITY.epic - 1), RARITIES.epic.color);
     // The legendary half is right-aligned in the strip.
     const right = BAY.strip.x + BAY.strip.w - 9;
-    const lx = Math.max(end + 14, right - 36 - this.legText.width);
+    const lx = Math.max(end + 14, right - bw - 6 - this.legText.displayWidth);
     this.legText.setX(lx);
-    bar(lx + this.legText.width + 6, 1 - (legIn - 1) / (PITY.legendary - 1), RARITIES.legendary.color);
+    bar(lx + this.legText.displayWidth + 6, 1 - (legIn - 1) / (PITY.legendary - 1), RARITIES.legendary.color);
   }
+
+  /**
+   * The bay's small labels grow when the bay is drawn smaller than life, so
+   * they stay 12 px on the glass (SkinShop passes 1 / (bay scale x page scale)).
+   */
+  setTextScale(k: number) {
+    if (k === this.textK) return;
+    this.textK = k;
+    for (const t of [this.counterLabel, this.epicText, this.legText]) t.setScale(k);
+    this.setPity(...this.pityNow);
+  }
+
+  private textK = 1;
+  private pityNow: [number, number] = [PITY.epic, PITY.legendary];
 
   /**
    * Back to idle: lid closed, counter full, the queue waiting (the golden duck
