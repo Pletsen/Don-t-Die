@@ -1100,7 +1100,7 @@ export class UIScene extends Phaser.Scene {
               title: 'HARD MODE UNLOCKED!',
               color: palette.crimson,
               art: (sc) => setsArt(sc, 'hard'),
-              body: 'Every level remixed: faster, narrower,\nmore hazards, and double the ducks.',
+              body: 'Every level remixed: faster, narrower,\nmore saws and bombs, and double the ducks.',
               note: 'NO RUSH: NORMAL GOES ON TO LEVEL 20.\nHARD WAITS FOR YOU UNDER LEVELS.',
               primary: { label: `KEEP PLAYING ${from}` },
               secondary: { label: 'TRY HARD 1', onPress: () => this.play(first) },
@@ -1451,9 +1451,9 @@ export class UIScene extends Phaser.Scene {
 
     // Tips for the first deaths, so a crash always teaches something.
     const tips = {
-      early: 'TOO EARLY. WAIT UNTIL THE BALL IS INSIDE THE CORNER SQUARE, THEN TAP.',
-      late: 'TOO LATE. TAP AS SOON AS THE BALL ENTERS THE CORNER SQUARE.',
-      hazard: 'TURN SO YOUR LINE MISSES WHAT IS AHEAD. EARLY TURNS GO LEFT, LATE TURNS RIGHT.',
+      early: 'TOO EARLY. WAIT UNTIL THE BALL IS IN THE GLOWING SQUARE, THEN TAP.',
+      late: 'TOO LATE. TAP WHEN THE BALL IS IN THE GLOWING SQUARE.',
+      hazard: 'TURN SO YOU MISS THE SAWS AND BOMBS. TAP EARLY TO GO LEFT, LATE TO GO RIGHT.',
       power: 'TIP: TAP 4 TIMES FAST FOR YOUR SKIN\'S SUPER POWER.',
     };
     let tip = '';
