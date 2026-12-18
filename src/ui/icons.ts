@@ -24,6 +24,7 @@ export type IconName =
   | 'infinity'
   | 'gift'
   | 'help'
+  | 'gear'
   | 'share'
   | 'close';
 
@@ -167,6 +168,16 @@ export function drawIcon(
       line(8.5, 6.5, 12, 3);
       line(15.5, 6.5, 12, 3);
       break;
+    case 'gear': {
+      // A cog: eight teeth round a ring, with a hole in the middle.
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        line(12 + Math.cos(a) * 7.2, 12 + Math.sin(a) * 7.2, 12 + Math.cos(a) * 10, 12 + Math.sin(a) * 10);
+      }
+      arc(12, 12, 7, 0, Math.PI * 2);
+      arc(12, 12, 3, 0, Math.PI * 2);
+      break;
+    }
     case 'help':
       arc(12, 9, 4, Math.PI * 1.1, Math.PI * 2.4);
       line(12, 13, 12, 15.5);

@@ -43,6 +43,7 @@ interface CapPlugins {
     get(o: { key: string }): Promise<{ value: string | null }>;
     set(o: { key: string; value: string }): Promise<void>;
     keys(): Promise<{ keys: string[] }>;
+    remove(o: { key: string }): Promise<void>;
   };
   Share?: { share(o: { title?: string; text?: string; url?: string; files?: string[] }): Promise<unknown> };
   GameCenter?: {
@@ -105,6 +106,18 @@ const PREFIX = 'dontdie_';
 export function backup(key: string, value: string) {
   if (!key.startsWith(PREFIX)) return;
   quiet(plugins()?.Preferences?.set({ key, value }));
+}
+
+/** Forget the native backup of every saved value (RESET PROGRESS). */
+export async function clearBackup() {
+  const prefs = plugins()?.Preferences;
+  if (!prefs) return;
+  try {
+    const { keys } = await prefs.keys();
+    for (const key of keys) if (key.startsWith(PREFIX)) await prefs.remove({ key });
+  } catch {
+    // Nothing to clear.
+  }
 }
 
 /**

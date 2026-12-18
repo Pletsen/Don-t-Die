@@ -16,6 +16,7 @@ import { HowToPlay } from '../ui/HowToPlay';
 import { progress } from '../game/progress';
 import { DailyScreen } from '../ui/DailyScreen';
 import { RecordsScreen } from '../ui/RecordsScreen';
+import { SettingsScreen, resetAllProgress } from '../ui/SettingsScreen';
 import { NotifyBanner } from '../ui/NotifyBanner';
 import { readJSON, writeJSON } from '../game/persist';
 import { TEX, DUCK_RES } from '../fx/textures';
@@ -26,7 +27,7 @@ import { gacha } from '../game/gacha';
 import { Coach, type CardSpec, type TourStep } from '../ui/Coach';
 import { reactorArt, setsArt } from '../ui/introArt';
 
-type Mode = 'menu' | 'select' | 'skins' | 'howto' | 'daily' | 'records' | 'play' | 'paused' | 'countdown' | 'dead' | 'clear';
+type Mode = 'menu' | 'select' | 'skins' | 'howto' | 'daily' | 'records' | 'settings' | 'play' | 'paused' | 'countdown' | 'dead' | 'clear';
 
 /**
  * Top layer: HUD, title, level map, game-over and level-clear screens.
@@ -95,6 +96,7 @@ export class UIScene extends Phaser.Scene {
   private dailyBtn!: Button;
   private helpBtn!: IconButton;
   private recordsBtn!: IconButton;
+  private settingsBtn!: IconButton;
   /** The menu's bottom panel; the demo run plays above it. */
   private dock!: Phaser.GameObjects.Graphics;
   private howTo!: HowToPlay;
@@ -113,6 +115,7 @@ export class UIScene extends Phaser.Scene {
   private shop!: SkinShop;
   private daily!: DailyScreen;
   private records!: RecordsScreen;
+  private settings!: SettingsScreen;
   private banner!: NotifyBanner;
   /** One-time intro cards and the menu tour. */
   private coach!: Coach;
@@ -190,6 +193,13 @@ export class UIScene extends Phaser.Scene {
     );
     this.daily = new DailyScreen(this, { play: () => this.playDaily(), back: () => this.showMenu() });
     this.records = new RecordsScreen(this, { back: () => this.showMenu() });
+    this.settings = new SettingsScreen(this, {
+      back: () => this.showMenu(),
+      toggleMusic: () => this.musicBtn.emit('toggle'),
+      toggleSound: () => this.soundBtn.emit('toggle'),
+      toggleFx: () => this.fxBtn.emit('toggle'),
+      confirmReset: () => this.confirmReset(),
+    });
     this.shop = new SkinShop(
       this,
       () => this.showMenu(),
@@ -670,6 +680,7 @@ export class UIScene extends Phaser.Scene {
     this.dailyDot.fillStyle(0xffd21f, 1).fillCircle(0, 0, 5).lineStyle(2, 0x070b12, 1).strokeCircle(0, 0, 5);
     this.helpBtn = makeIconButton(this, 'help', () => this.showHowTo(), 0x8fa3b5);
     this.recordsBtn = makeIconButton(this, 'trophy', () => this.showRecords(), 0xffd21f);
+    this.settingsBtn = makeIconButton(this, 'gear', () => this.showSettings(), 0x8fa3b5);
 
     // (Named `title` for history: it is the whole main menu.)
     this.title = this.add.container(0, 0, [
@@ -684,6 +695,7 @@ export class UIScene extends Phaser.Scene {
       this.dailyDot,
       this.helpBtn,
       this.recordsBtn,
+      this.settingsBtn,
       this.statsLine,
     ]);
   }
@@ -730,7 +742,7 @@ export class UIScene extends Phaser.Scene {
   private hideScreens() {
     this.hideSpinBanner();
     this.coach.cancelTour();
-    for (const c of [this.title, this.select.root, this.shop.root, this.howTo.root, this.daily.root, this.records.root, this.over, this.hud]) {
+    for (const c of [this.title, this.select.root, this.shop.root, this.howTo.root, this.daily.root, this.records.root, this.settings.root, this.over, this.hud]) {
       this.fadeOut(c);
     }
     if (this.clearScreen.root.visible) this.clearScreen.hide();
@@ -760,6 +772,37 @@ export class UIScene extends Phaser.Scene {
     this.records.refresh();
     this.records.root.setVisible(true).setAlpha(0);
     this.fadeIn(this.records.root);
+  }
+
+  /** SETTINGS: music, sound, effects, haptics, reminders and RESET PROGRESS. */
+  private showSettings() {
+    const fromRun = this.inRun();
+    this.hideScreens();
+    this.mode = 'settings';
+    sfx.swoosh();
+    if (fromRun) this.game.events.emit(EV.menu);
+    this.fadeIn(this.scrim, 0.85);
+    this.settings.refresh();
+    this.settings.root.setVisible(true).setAlpha(0);
+    this.fadeIn(this.settings.root);
+  }
+
+  /** RESET PROGRESS was held: ask once more before wiping everything. */
+  private confirmReset() {
+    this.coach.show({
+      title: 'RESET PROGRESS?',
+      color: palette.crimson,
+      art: (sc) => {
+        const g = sc.add.graphics();
+        g.lineStyle(4, palette.crimson, 1).strokeCircle(0, 0, 40);
+        const mark = this.text(0, 0, '!', { size: 48, color: css.magenta }).setOrigin(0.5);
+        return { root: sc.add.container(0, 0, [g, mark]) };
+      },
+      body: 'This deletes your ducks, skins, stars,\nrecords and streak. It cannot be undone.',
+      primary: { label: 'YES, RESET', onPress: () => void resetAllProgress() },
+      secondary: { label: 'CANCEL' },
+      back: 'secondary',
+    });
   }
 
   /** Today's Daily Run (same track for everyone today). */
@@ -872,6 +915,7 @@ export class UIScene extends Phaser.Scene {
     this.subtitle.setPosition(w / 2, cy + titleSize * 0.6);
     this.helpBtn.setPosition(side + 24, top + 22);
     this.recordsBtn.setPosition(side + 24 + 52, top + 22);
+    this.settingsBtn.setPosition(side + 24 + 104, top + 22);
 
     // The dock: a dark plate over the bottom of the screen.
     const bottom = h - display.safeBottom();
@@ -897,6 +941,7 @@ export class UIScene extends Phaser.Scene {
     this.shop.layout(w, h, top + 48);
     this.daily.layout(w, h, top + 4);
     this.records.layout(w, h, top + 4);
+    this.settings.layout(w, h, top + 4);
     this.banner?.layout(w, h, 8 + display.safeTop());
     this.coach?.layout();
     this.howTo.layout(w, h, top + 40);
@@ -1220,6 +1265,7 @@ export class UIScene extends Phaser.Scene {
     this.fadeOut(this.howTo.root);
     this.fadeOut(this.daily.root);
     this.fadeOut(this.records.root);
+    this.fadeOut(this.settings.root);
     this.pauseSheet.setVisible(false);
     this.countdown.setVisible(false);
     this.frenzy.setVisible(false);
@@ -1871,6 +1917,7 @@ export class UIScene extends Phaser.Scene {
     this.coach.update(time);
     if (this.mode === 'daily') this.daily.update(time);
     if (this.mode === 'records') this.records.update(time);
+    if (this.mode === 'settings') this.settings.update(time);
     if (this.mode === 'howto') this.howTo.update(time);
     if (this.frenzy.visible && this.frenzyActive) {
       this.frenzySub.setScale(1 + 0.08 * Math.sin(t * 20));
