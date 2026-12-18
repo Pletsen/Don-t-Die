@@ -79,6 +79,7 @@ export class SkinShop {
 
   private collectionLabel: Phaser.GameObjects.Text;
   private rarityCounts: Phaser.GameObjects.Text[] = [];
+  private shortLabel = false;
   private rarityDots: Phaser.GameObjects.Graphics;
   private tiles: Tile[] = [];
   private infoTitle: Phaser.GameObjects.Text;
@@ -154,7 +155,7 @@ export class SkinShop {
   ) {
     ensureShopTextures(scene);
     const add = scene.add;
-    this.logoTop = makeText(scene, 0, 0, 'QUACK', { size: 11, color: '#ffd21f', spacing: 7 }).setOrigin(0.5, 0);
+    this.logoTop = makeText(scene, 0, 0, 'QUACK', { size: 12, color: '#ffd21f', spacing: 7 }).setOrigin(0.5, 0);
     this.title = makeText(scene, 0, 0, 'REACTOR', { size: 21, spacing: 2, glow: css.magenta }).setOrigin(0.5);
     this.back = makeButton(scene, {
       label: 'BACK',
@@ -170,7 +171,7 @@ export class SkinShop {
     this.chip = add.image(0, 0, SHOP_TEX.chip).setScale(1 / Q);
     this.balanceIcon = add.image(0, 0, TEX.duck).setScale(0.26 / DUCK_RES);
     this.balance = makeText(scene, 0, 0, '0', { font: 'mono', size: 15, weight: '700', color: '#ffd21f' }).setOrigin(1, 0.5);
-    this.freeNote = makeText(scene, 0, 0, '', { font: 'mono', size: 10, weight: '700', color: '#ffd21f', spacing: 1 }).setOrigin(0.5, 0);
+    this.freeNote = makeText(scene, 0, 0, '', { font: 'mono', size: 12, weight: '700', color: '#ffd21f', spacing: 1 }).setOrigin(0.5, 0);
 
     // --- Reactor ----------------------------------------------------------
     this.reactor = new QuackReactor(scene);
@@ -180,10 +181,10 @@ export class SkinShop {
     for (const r of RARITY_ORDER) {
       const t = makeText(scene, 0, 0, `${RARITIES[r].label} ${Math.round(RARITIES[r].chance * 100)}%`, {
         font: 'mono',
-        size: 10,
+        size: 13,
         weight: '700',
         color: RARITIES[r].css,
-        spacing: 0.5,
+        spacing: 0.3,
       }).setOrigin(0, 0.5);
       t.setData('x', ox);
       ox += t.width + 14;
@@ -191,13 +192,13 @@ export class SkinShop {
     }
     this.odds.forEach((t) => t.setData('x', (t.getData('x') as number) - (ox - 14) / 2));
     this.rule = makeText(scene, 0, 0, '', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 0.2 }).setOrigin(0.5, 0).setAlign('center').setLineSpacing(2);
-    this.message = makeText(scene, 0, 0, '', { font: 'mono', size: 11, weight: '700', color: css.magenta, spacing: 1 }).setOrigin(0.5).setAlpha(0);
+    this.message = makeText(scene, 0, 0, '', { font: 'mono', size: 12, weight: '700', color: css.magenta, spacing: 1 }).setOrigin(0.5).setAlpha(0);
 
     // --- Collection -------------------------------------------------------
-    this.collectionLabel = makeText(scene, 0, 0, '', { font: 'mono', size: 11, weight: '700', color: css.ink, spacing: 1.5 }).setOrigin(0, 0.5);
+    this.collectionLabel = makeText(scene, 0, 0, '', { font: 'mono', size: 12, weight: '700', color: css.ink, spacing: 1.2 }).setOrigin(0, 0.5);
     this.rarityDots = add.graphics();
     for (const r of RARITY_ORDER) {
-      this.rarityCounts.push(makeText(scene, 0, 0, '', { font: 'mono', size: 10, weight: '700', color: RARITIES[r].css }).setOrigin(1, 0.5));
+      this.rarityCounts.push(makeText(scene, 0, 0, '', { font: 'mono', size: 13, weight: '700', color: RARITIES[r].css }).setOrigin(1, 0.5));
     }
     for (const skin of SKINS) {
       const worn = add.image(0, 0, SHOP_TEX.tileWorn).setVisible(false);
@@ -235,9 +236,9 @@ export class SkinShop {
       .setLineSpacing(2)
       .setWordWrapWidth(300);
     this.refundText = makeText(scene, 0, PRIZE_Y, '', { size: 34, color: '#ffd21f', glow: '#ff9a2e' }).setOrigin(0.5);
-    this.skipHint = makeText(scene, 0, 0, 'TAP TO SKIP', { font: 'mono', size: 10, weight: '700', color: css.inkDim, spacing: 2 }).setOrigin(0.5);
+    this.skipHint = makeText(scene, 0, 0, 'TAP TO SKIP', { font: 'mono', size: 12, weight: '700', color: css.inkDim, spacing: 2 }).setOrigin(0.5);
     this.stageCount = makeText(scene, 0, 0, '', { font: 'mono', size: 44, weight: '700', color: '#ffd21f', glow: '#ff9a2e' }).setOrigin(0.5);
-    this.stageLabel = makeText(scene, 0, 0, '', { font: 'mono', size: 11, weight: '700', color: css.inkDim, spacing: 3 }).setOrigin(0.5);
+    this.stageLabel = makeText(scene, 0, 0, '', { font: 'mono', size: 12, weight: '700', color: css.inkDim, spacing: 3 }).setOrigin(0.5);
     this.revealEquip = makeButton(scene, { label: 'WEAR IT', width: 150, onPress: () => this.pressCard('wear') });
     this.revealOk = makeButton(scene, { label: 'NICE', width: 110, style: 'ghost', onPress: () => this.pressCard('ok') });
     this.revealAgain = makeButton(scene, {
@@ -343,14 +344,20 @@ export class SkinShop {
 
     this.collectionLabel.setPosition(left, y);
     let cx = -left;
+    let countsLeft = cx;
     const dots = this.rarityDots.clear();
     for (let i = RARITY_ORDER.length - 1; i >= 0; i--) {
       const t = this.rarityCounts[i];
       t.setText(this.countLabel(RARITY_ORDER[i]));
       t.setPosition(cx, y);
       dots.fillStyle(RARITIES[RARITY_ORDER[i]].color, 1).fillCircle(cx - t.width - 6, y, 3);
+      countsLeft = cx - t.width - 12;
       cx -= t.width + 20;
     }
+    // On a narrow phone the word COLLECTION would run into the counts: then it's just "2/50".
+    const [own, all] = gacha.ownedAll();
+    this.collectionLabel.setText(`COLLECTION  ${own}/${all}`);
+    this.shortLabel = this.collectionLabel.width > countsLeft - left - 10;
     y += 16;
     const gridW = COLS * s + (COLS - 1) * GAP;
     const gx = -gridW / 2;
@@ -420,7 +427,10 @@ export class SkinShop {
     this.reactor.setPity(gacha.epicIn(), gacha.legendaryIn());
 
     const [owned, total] = gacha.ownedAll();
-    setText(this.collectionLabel, owned === total ? `COMPLETE!  ${owned}/${total}` : `COLLECTION  ${owned}/${total}`);
+    setText(
+      this.collectionLabel,
+      owned === total ? `COMPLETE!  ${owned}/${total}` : this.shortLabel ? `${owned}/${total}` : `COLLECTION  ${owned}/${total}`,
+    );
     RARITY_ORDER.forEach((r, i) => setText(this.rarityCounts[i], this.countLabel(r)));
 
     let anyNew = false;

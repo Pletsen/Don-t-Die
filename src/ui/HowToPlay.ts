@@ -56,10 +56,10 @@ export class HowToPlay {
     private scene: Phaser.Scene,
     private onDone: (finished: boolean) => void,
   ) {
-    this.header = makeText(scene, 0, 0, '', { font: 'mono', size: 11, color: css.inkDim, spacing: 3 }).setOrigin(0.5);
+    this.header = makeText(scene, 0, 0, '', { font: 'mono', size: 12, color: css.inkDim, spacing: 3 }).setOrigin(0.5);
     this.title = makeText(scene, 0, 0, '', { size: 30, glow: true, spacing: 1 }).setOrigin(0.5);
     this.body = makeText(scene, 0, 0, '', { size: 16, spacing: 0.5 }).setOrigin(0.5, 0).setAlign('center').setLineSpacing(4);
-    this.note = makeText(scene, 0, 0, '', { font: 'mono', size: 11, color: css.inkDim, spacing: 1 })
+    this.note = makeText(scene, 0, 0, '', { font: 'mono', size: 12, color: css.inkDim, spacing: 1 })
       .setOrigin(0.5, 0)
       .setAlign('center')
       .setLineSpacing(4);

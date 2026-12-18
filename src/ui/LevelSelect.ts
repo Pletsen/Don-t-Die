@@ -112,9 +112,9 @@ export class LevelSelect {
 
     WORLDS.forEach((w, i) => {
       this.worldLabels.push(
-        makeText(scene, 0, 0, `WORLD ${i + 1} · ${w.name}`, { font: 'mono', size: 11, color: hexColor(w.color), spacing: 2 }),
+        makeText(scene, 0, 0, `WORLD ${i + 1} · ${w.name}`, { font: 'mono', size: 12, color: hexColor(w.color), spacing: 1.5 }),
       );
-      this.worldStars.push(makeText(scene, 0, 0, '', { font: 'mono', size: 11, color: '#8fa3b5', spacing: 1 }).setOrigin(1, 0));
+      this.worldStars.push(makeText(scene, 0, 0, '', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 1 }).setOrigin(1, 0));
     });
 
     // EASY / NORMAL / HARD tabs. Until a set opens its tab is a teaser:

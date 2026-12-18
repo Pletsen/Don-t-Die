@@ -186,8 +186,10 @@ export class TopBar {
 
 /** Today's guest skin: a row inside the Daily Run card, above PLAY. */
 const GUEST_Y = 174;
+/** The guest card's height with a two-line power text; each line more adds GUEST_LINE (12 px text is never shrunk). */
 const GUEST_H = 74;
-const RUN_H = 236 + GUEST_H + 10;
+const GUEST_LINE = 15;
+const RUN_EXTRA = 236 + 10;
 const STREAK_H = 170;
 const MISSION_ROW = 62;
 const MISSIONS_H = 44 + MISSION_ROW * 3 + 6;
@@ -264,7 +266,7 @@ export class DailyScreen {
   ) {
     this.handlers = handlers;
     const t = (str: string, o: Parameters<typeof makeText>[4]) => makeText(scene, 0, 0, str, o);
-    const caption = (str = '') => t(str, { font: 'mono', size: 11, color: CAPTION, spacing: 1.6 });
+    const caption = (str = '') => t(str, { font: 'mono', size: 12, color: CAPTION, spacing: 1.2 });
     this.bar = new TopBar(scene, 'DAILY', handlers.back);
 
     this.runPlate = scene.add.graphics();
@@ -274,7 +276,7 @@ export class DailyScreen {
     this.modBlurb = t('', { size: 14, color: BODY, weight: '500' });
     this.track = scene.add.graphics();
     for (let i = 0; i < 3; i++) {
-      this.msTop.push(t('', { font: 'mono', size: 11, weight: '700', color: GOLD_CSS }).setOrigin(0.5, 1));
+      this.msTop.push(t('', { font: 'mono', size: 12, weight: '700', color: GOLD_CSS }).setOrigin(0.5, 1));
       this.msBottom.push(caption().setOrigin(0.5, 0));
     }
     this.runBest = caption();
@@ -283,7 +285,7 @@ export class DailyScreen {
     this.guestCaption = caption();
     this.guestName = t('', { size: 16, spacing: 1 });
     this.guestPower = t('', { size: 13, spacing: 1 });
-    this.guestDesc = t('', { font: 'mono', size: 11, color: BODY }).setLineSpacing(1);
+    this.guestDesc = t('', { font: 'mono', size: 12, color: BODY }).setLineSpacing(1);
 
     this.streakPlate = scene.add.graphics();
     this.flame = scene.add.graphics();
@@ -294,13 +296,13 @@ export class DailyScreen {
     this.days = scene.add.graphics();
     for (let i = 0; i < 7; i++) {
       this.dayValue.push(t('', { font: 'mono', size: 13, weight: '700', color: CAPTION }).setOrigin(0.5));
-      this.dayLabel.push(t(`DAY ${i + 1}`, { font: 'mono', size: 11, color: CAPTION }).setOrigin(0.5, 0));
+      this.dayLabel.push(t(`DAY ${i + 1}`, { font: 'mono', size: 12, color: CAPTION }).setOrigin(0.5, 0));
     }
     this.claimedNote = caption().setOrigin(0.5);
 
     this.missionsPlate = scene.add.graphics();
     this.missionsTitle = t('DAILY MISSIONS', { size: 15, spacing: 1.2 });
-    this.missionsNote = t('', { font: 'mono', size: 11, weight: '700', color: GOLD_CSS, spacing: 1 }).setOrigin(1, 0);
+    this.missionsNote = t('', { font: 'mono', size: 12, weight: '700', color: GOLD_CSS, spacing: 1 }).setOrigin(1, 0);
     for (let i = 0; i < 3; i++) {
       const rerollIcon = scene.add.graphics();
       const hit = scene.add.zone(0, 0, 44, 44).setInteractive({ useHandCursor: true });
@@ -308,7 +310,7 @@ export class DailyScreen {
       hit.on('pointerdown', () => this.onReroll(i));
       this.rows.push({
         chip: scene.add.graphics(),
-        tier: t('', { font: 'mono', size: 11, weight: '700', spacing: 1.2 }).setOrigin(0.5),
+        tier: t('', { font: 'mono', size: 12, weight: '700', spacing: 1 }).setOrigin(0.5),
         text: t('', { size: 13, spacing: 0.4 }),
         bar: scene.add.graphics(),
         count: caption().setOrigin(1, 0.5),
@@ -359,6 +361,8 @@ export class DailyScreen {
   layout(w: number, h: number, top: number) {
     const W = Math.min(w - 32, 380);
     this.width = W;
+    this.lastLayout = [w, h, top];
+    this.measureGuest();
     const left = -W / 2;
     const pad = 18;
     const inner = W - pad * 2;
@@ -372,7 +376,7 @@ export class DailyScreen {
     this.modBlurb.setPosition(left + pad, y + 76);
     this.runBest.setPosition(left + pad, y + 156);
     const gy = y + GUEST_Y;
-    this.guestFace.setPosition(left + pad + 24, gy + GUEST_H / 2);
+    this.guestFace.setPosition(left + pad + 24, gy + this.guestH / 2);
     this.guestCaption.setPosition(left + pad + 56, gy + 7);
     this.guestName.setPosition(left + pad + 56, gy + 21);
     this.guestPower.setY(gy + 23);
@@ -380,7 +384,7 @@ export class DailyScreen {
     this.runY = y;
 
     // --- Streak card
-    y += RUN_H + GAP;
+    y += this.runH + GAP;
     this.streakY = y;
     this.streakTitle.setPosition(left + 54, y + 28);
     this.shieldText.setPosition(-left - pad, y + 28);
@@ -389,6 +393,8 @@ export class DailyScreen {
       const x = left + pad + step * (i + 0.5);
       this.dayValue[i].setPosition(x, y + 74);
       this.dayLabel[i].setPosition(x, y + 98);
+      // Narrow phones: "DAY 1" would touch its neighbours at 12 px, so just "D1".
+      setIfChanged(this.dayLabel[i], step < 44 ? `D${i + 1}` : `DAY ${i + 1}`);
     }
     this.claimedNote.setPosition(0, y + STREAK_H - 32);
 
@@ -415,6 +421,15 @@ export class DailyScreen {
   }
 
   private runY = 50;
+  /** The guest card's power text runs to 2..4 lines; the run card grows with it. */
+  private guestLines = 2;
+  private lastLayout: [number, number, number] | null = null;
+  private get guestH() {
+    return GUEST_H + (this.guestLines - 2) * GUEST_LINE;
+  }
+  private get runH() {
+    return RUN_EXTRA + this.guestH;
+  }
   private streakY = 0;
   private missionsY = 0;
 
@@ -428,7 +443,7 @@ export class DailyScreen {
       this.play = makeButton(this.scene, { label: 'PLAY DAILY RUN', width: inner, height: 48, color: playColor, onPress: this.handlers.play });
       this.content.add(this.play);
     }
-    this.play.setPosition(0, this.runY + RUN_H - 40);
+    this.play.setPosition(0, this.runY + this.runH - 40);
     const ck = `${inner}`;
     if (ck !== this.claimKey) {
       this.claimKey = ck;
@@ -457,13 +472,15 @@ export class DailyScreen {
     const run = progress.daily.run();
     const mod = run.modifier;
     const g = this.runPlate.clear();
-    drawPlate(g, left, y, W, RUN_H, mod.color, 0.55);
+    drawPlate(g, left, y, W, this.runH, mod.color, 0.55);
     // A wash of the modifier colour behind the name.
     g.fillStyle(mod.color, 0.07).fillRoundedRect(left + 1, y + 1, W - 2, 106, { tl: 22, tr: 22, bl: 0, br: 0 });
 
     setIfChanged(this.runCaption, `DAILY RUN · ${prettyDate(run.key)}`);
     setIfChanged(this.modName, mod.name);
     this.modName.setColor(hexColor(mod.color));
+    // The name and the "NEW TRACK IN" clock share a row: on a narrow phone the name shrinks.
+    this.modName.setScale(Math.min(1, (this.width - 36 - this.runReset.width - 12) / Math.max(1, this.modName.width)));
     setIfChanged(this.modBlurb, mod.blurb);
     setIfChanged(
       this.runBest,
@@ -508,8 +525,8 @@ export class DailyScreen {
     const skin = todaysGuest();
     const rarity = RARITIES[skin.rarity];
     const g = this.guestPlate.clear();
-    g.fillStyle(skin.glow, 0.07).fillRoundedRect(left + pad - 6, gy, W - pad * 2 + 12, GUEST_H, 14);
-    g.lineStyle(1, skin.glow, 0.45).strokeRoundedRect(left + pad - 6, gy, W - pad * 2 + 12, GUEST_H, 14);
+    g.fillStyle(skin.glow, 0.07).fillRoundedRect(left + pad - 6, gy, W - pad * 2 + 12, this.guestH, 14);
+    g.lineStyle(1, skin.glow, 0.45).strokeRoundedRect(left + pad - 6, gy, W - pad * 2 + 12, this.guestH, 14);
     this.guestFace.setTexture(skinTexture(skin.id));
     const owned = save.skins.has(skin.id);
     setIfChanged(this.guestCaption, `TODAY'S GUEST · ${rarity.label}${owned ? ' · YOURS' : ''}`);
@@ -518,13 +535,24 @@ export class DailyScreen {
     const ab = abilityFor(skin.id);
     setIfChanged(this.guestPower, ab.name);
     this.guestPower.setColor(hexColor(skin.glow)).setX(this.guestName.x + this.guestName.width + 10);
-    // Two lines at most: a longer description shrinks a little to fit.
     setIfChanged(this.guestDesc, ab.desc);
-    const room = W - pad * 2 - 56;
-    for (const k of [1, 0.9, 0.8]) {
-      this.guestDesc.setScale(k).setWordWrapWidth(room / k);
-      if (this.guestDesc.getWrappedText().length <= 2) break;
+    // The card grows with the description (the text keeps its size); a new guest may need a re-layout.
+    const before = this.guestLines;
+    this.measureGuest();
+    if (before !== this.guestLines && this.lastLayout && !this.relaying) {
+      this.relaying = true;
+      this.layout(...this.lastLayout);
+      this.relaying = false;
     }
+  }
+
+  private relaying = false;
+
+  /** Wrap the guest's power text to the card and count its lines (2..4). */
+  private measureGuest() {
+    const room = this.width - 92;
+    this.guestDesc.setText(todaysGuest() ? abilityFor(todaysGuest().id).desc : '').setScale(1).setWordWrapWidth(room);
+    this.guestLines = Math.min(4, Math.max(2, this.guestDesc.getWrappedText().length));
   }
 
   private drawStreak() {
@@ -548,6 +576,8 @@ export class DailyScreen {
     setIfChanged(this.shieldText, shieldLabel);
     this.shieldText.setColor(st.shield > 0 ? GOLD_CSS : CAPTION);
     drawGlyph(sg, 'shield', this.shieldText.x - this.shieldText.width - 12, y + 28, 8, st.shield > 0 ? GOLD : DIM);
+    // A narrow phone has no room for both: the title shrinks rather than run into SHIELD.
+    this.streakTitle.setScale(Math.min(1, (this.shieldText.x - this.shieldText.width - 30 - this.streakTitle.x) / Math.max(1, this.streakTitle.width)));
 
     const inner = W - pad * 2;
     const step = inner / 7;
@@ -559,7 +589,7 @@ export class DailyScreen {
       const r = Math.min(19, step / 2 - 3);
       const value = this.dayValue[i];
       setIfChanged(value, d.spins ? 'FREE' : String(d.ducks));
-      value.setFontSize(d.spins ? 11 : 13);
+      value.setFontSize(d.spins ? 12 : 13);
       if (d.state === 'claimed') {
         dg.fillStyle(GOLD, 1).fillCircle(x, cy, r);
         value.setColor('#1c1404');
@@ -599,6 +629,8 @@ export class DailyScreen {
       this.missionsNote,
       progress.missions.bonusPaid ? 'ALL DONE · PAID' : `${done}/3 · ALL 3: +${ALL_DONE_BONUS}`,
     );
+    // Title and note share a row; on a narrow phone the title gives way.
+    this.missionsTitle.setScale(Math.min(1, (W - pad * 2 - this.missionsNote.width - 12) / Math.max(1, this.missionsTitle.width)));
     const canReroll = progress.missions.rerollsLeft > 0;
     this.rows.forEach((r, i) => {
       const m = list[i];

@@ -88,7 +88,7 @@ export class Coach {
     this.plate = add.graphics();
     this.title = makeText(scene, 0, 0, '', { size: 24, spacing: 1, glow: true }).setOrigin(0.5, 0);
     this.body = makeText(scene, 0, 0, '', { size: 15, spacing: 0.3 }).setOrigin(0.5, 0).setAlign('center').setLineSpacing(4);
-    this.note = makeText(scene, 0, 0, '', { font: 'mono', size: 10, color: '#8fa3b5', spacing: 1 })
+    this.note = makeText(scene, 0, 0, '', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 0.8 })
       .setOrigin(0.5, 0)
       .setAlign('center')
       .setLineSpacing(4);
@@ -98,8 +98,8 @@ export class Coach {
     this.bubblePlate = add.graphics();
     this.bubbleTitle = makeText(scene, 0, 0, '', { size: 17, spacing: 1 }).setOrigin(0, 0);
     this.bubbleBody = makeText(scene, 0, 0, '', { size: 13, spacing: 0.3 }).setOrigin(0, 0).setLineSpacing(3);
-    this.bubbleFoot = makeText(scene, 0, 0, '', { font: 'mono', size: 9, color: '#8fa3b5', spacing: 1.5 }).setOrigin(0, 0.5);
-    this.skip = makeText(scene, 0, 0, 'SKIP', { font: 'mono', size: 11, weight: '700', color: '#8fa3b5', spacing: 2 }).setOrigin(1, 0.5);
+    this.bubbleFoot = makeText(scene, 0, 0, '', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 1 }).setOrigin(0, 0.5);
+    this.skip = makeText(scene, 0, 0, 'SKIP', { font: 'mono', size: 12, weight: '700', color: '#8fa3b5', spacing: 2 }).setOrigin(1, 0.5);
     this.skip.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
       if (this.scene.time.now < this.armedAt) return;
       sfx.click();

@@ -48,7 +48,7 @@ export class NotifyBanner {
     this.icon = scene.add.graphics();
     this.duck = scene.add.image(0, 0, TEX.duck).setScale(0.3 / DUCK_RES);
     this.title = makeText(scene, 0, 0, '', { size: 16, spacing: 1 }).setOrigin(0, 0.5);
-    this.subtitle = makeText(scene, 0, 0, '', { font: 'mono', size: 11, color: CAPTION, spacing: 1 }).setOrigin(0, 0.5);
+    this.subtitle = makeText(scene, 0, 0, '', { font: 'mono', size: 12, color: CAPTION, spacing: 0.8 }).setOrigin(0, 0.5);
     this.amount = makeText(scene, 0, 0, '', { font: 'mono', size: 17, weight: '700', color: GOLD_CSS }).setOrigin(1, 0.5);
     this.hit = scene.add.zone(0, 0, 10, 10);
     this.hit.on('pointerdown', () => this.dismiss());
@@ -255,7 +255,13 @@ export class NotifyBanner {
     }
     // Keep long subtitles inside the plate.
     const room = (hasDucks ? this.duck.x - 18 : w / 2 - 16) - tx;
-    if (sub) this.subtitle.setScale(Math.min(1, room / Math.max(1, this.subtitle.width)), 1);
+    if (sub) {
+      // A long subtitle wraps to a second line instead of being squeezed below 12 px.
+      this.subtitle.setScale(1).setWordWrapWidth(room);
+      const two = this.subtitle.getWrappedText().length > 1;
+      this.title.setY(two ? -19 : -10);
+      this.subtitle.setY(two ? 9 : 12);
+    }
     this.title.setScale(Math.min(1, room / Math.max(1, this.title.width)), 1);
 
     this.hit.setSize(w, h);

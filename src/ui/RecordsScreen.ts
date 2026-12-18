@@ -61,7 +61,7 @@ export class RecordsScreen {
   private detailY = 0;
 
   constructor(scene: Phaser.Scene, handlers: { back: () => void }) {
-    const caption = (str = '') => makeText(scene, 0, 0, str, { font: 'mono', size: 11, color: CAPTION, spacing: 1.6 });
+    const caption = (str = '') => makeText(scene, 0, 0, str, { font: 'mono', size: 12, color: CAPTION, spacing: 1.4 });
     this.bar = new TopBar(scene, 'RECORDS', handlers.back);
 
     this.tabs = scene.add.graphics();
@@ -218,6 +218,9 @@ export class RecordsScreen {
     this.tabStats.setColor(this.tab === 'stats' ? css.cyan : CAPTION);
     this.tabAch.setColor(this.tab === 'achievements' ? css.cyan : CAPTION);
     setIfChanged(this.tabAch, `ACHIEVEMENTS ${progress.achievements.count}/${ACHIEVEMENTS.length}`);
+    // A narrow phone: the tab's label drops to 12 px with no extra letter spacing so it fits its half.
+    const narrow = (this.width - 8) / 2 < 160;
+    this.tabAch.setFontSize(narrow ? 12 : 13).setLetterSpacing(narrow ? 0 : 0.6);
 
     this.stats.setVisible(this.tab === 'stats');
     this.ach.setVisible(this.tab === 'achievements');
@@ -235,7 +238,7 @@ export class RecordsScreen {
     const best = progress.survivalBest();
     setIfChanged(this.survBest, best > 0 ? `${best.toFixed(1)} M` : '—');
     const daily = progress.daily.run().bestEver;
-    setIfChanged(this.dailyBest, daily.m > 0 ? `DAILY BEST ${daily.m.toFixed(0)} M` : 'NO DAILY RUN YET');
+    setIfChanged(this.dailyBest, daily.m > 0 ? `DAILY BEST ${daily.m.toFixed(0)} M` : 'NO DAILY YET');
     const top = progress.survivalTop();
     this.topRows.forEach((t, i) => {
       const r = top[i];

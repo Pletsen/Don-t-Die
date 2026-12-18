@@ -245,15 +245,15 @@ export class QuackReactor {
       color: '#ffd21f',
       glow: '#ff9a2e',
     }).setOrigin(0.5);
-    this.counterLabel = makeText(scene, c.x + c.w / 2, c.y + 46, 'DUCKS', { font: 'mono', size: 9, weight: '700', color: css.inkDim, spacing: 2 }).setOrigin(0.5);
+    this.counterLabel = makeText(scene, c.x + c.w / 2, c.y + 46, 'DUCKS', { font: 'mono', size: 12, weight: '700', color: css.inkDim, spacing: 1.5 }).setOrigin(0.5);
     const d = BAY.dial;
-    const dialLabel = makeText(scene, d.x, d.y + 15, 'CORE', { font: 'mono', size: 8, weight: '700', color: css.inkDim, spacing: 2 }).setOrigin(0.5);
+    // (The gauge's old 8 px "CORE" label is gone: decoration below the 12 px floor.)
     this.needle = add.image(d.x, d.y, SHOP_TEX.needle).setOrigin(5 / 36, 0.5).setScale(1 / Q);
     const sy = BAY.strip.y + BAY.strip.h / 2;
     this.epicText = makeText(scene, 0, sy, '', { font: 'mono', size: 12, weight: '700', color: RARITIES.epic.css, spacing: 0.5 }).setOrigin(0, 0.5);
     this.legText = makeText(scene, 0, sy, '', { font: 'mono', size: 12, weight: '700', color: RARITIES.legendary.css, spacing: 0.5 }).setOrigin(0, 0.5);
     this.bars = add.graphics();
-    panelParts.push(this.counter, this.counterLabel, dialLabel, this.needle, this.epicText, this.legText, this.bars);
+    panelParts.push(this.counter, this.counterLabel, this.needle, this.epicText, this.legText, this.bars);
 
     this.belt = add
       .tileSprite(BAY.beltX0, BAY.beltY, BAY.mouthX - BAY.beltX0, 6, SHOP_TEX.belt)

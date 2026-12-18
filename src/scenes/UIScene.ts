@@ -385,10 +385,10 @@ export class UIScene extends Phaser.Scene {
 
   private buildHud() {
     this.progress = this.add.graphics();
-    this.distLabel = this.text(0, 0, 'DISTANCE', { font: 'mono', size: 10, color: css.inkDim, spacing: 1.6 });
+    this.distLabel = this.text(0, 0, 'DISTANCE', { font: 'mono', size: 13, color: css.inkDim, spacing: 1.4 });
     this.distValue = this.add.bitmapText(0, 0, 'hud', '0.0 M', 28);
-    this.subValue = this.add.bitmapText(0, 0, 'hudSmall', '', 11).setLetterSpacing(0.5);
-    this.rightLabel = this.text(0, 0, 'BEST', { font: 'mono', size: 10, color: css.inkDim, spacing: 1.6 }).setOrigin(1, 0);
+    this.subValue = this.add.bitmapText(0, 0, 'hudSmall', '', 13).setLetterSpacing(0.5);
+    this.rightLabel = this.text(0, 0, 'BEST', { font: 'mono', size: 13, color: css.inkDim, spacing: 1.4 }).setOrigin(1, 0);
     this.rightValue = this.add.bitmapText(0, 0, 'hud', '', 28).setOrigin(1, 0);
     this.comboBadge = this.add.graphics().setAlpha(0);
     this.comboText = this.text(0, 0, '', { size: 18, color: css.orange, glow: true, spacing: 1.5 })
@@ -430,8 +430,8 @@ export class UIScene extends Phaser.Scene {
   private buildAbilityPill() {
     this.abilityBg = this.add.graphics();
     this.abilityIcon = this.add.image(-96, 0, skinTexture('classic')).setScale(0.3);
-    this.abilityName = this.text(-76, -8, '', { size: 13, spacing: 1.2 }).setOrigin(0, 0.5);
-    this.abilityStatus = this.text(-76, 9, '', { font: 'mono', size: 9, color: css.inkDim, spacing: 1 }).setOrigin(0, 0.5);
+    this.abilityName = this.text(-76, -9, '', { size: 13, spacing: 1.2 }).setOrigin(0, 0.5);
+    this.abilityStatus = this.text(-76, 9, '', { font: 'mono', size: 12, color: css.inkDim, spacing: 0.5 }).setOrigin(0, 0.5);
     this.abilityPill = this.add.container(0, 0, [this.abilityBg, this.abilityIcon, this.abilityName, this.abilityStatus]);
     this.hud.add(this.abilityPill);
   }
@@ -464,7 +464,7 @@ export class UIScene extends Phaser.Scene {
     setIfChanged(this.abilityName, def.name);
     this.abilityName.setColor(state === 'used' || state === 'recharging' ? css.inkDim : css.ink);
     const status =
-      state === 'ready' ? 'TAP 4 TIMES FAST TO ACTIVATE' : state === 'active' ? `${Math.ceil(frac * 10)} SEC` : state === 'used' ? 'USED THIS LEVEL' : 'RECHARGING';
+      state === 'ready' ? 'TAP 4X FAST TO ACTIVATE' : state === 'active' ? `${Math.ceil(frac * 10)} SEC` : state === 'used' ? 'USED THIS LEVEL' : 'RECHARGING';
     setIfChanged(this.abilityStatus, status);
     this.abilityStatus.setColor(state === 'ready' ? hexColor(RARITIES[skin.rarity].color) : css.inkDim);
   }
@@ -818,7 +818,7 @@ export class UIScene extends Phaser.Scene {
     this.continueBtn = makeButton(this, { label: 'CONTINUE', width: 236, height: 56, color: 0xffd21f, onPress: () => this.continueRun() });
     this.continueRing = this.add.graphics();
     this.continueDuck = this.add.image(0, 0, TEX.duck).setScale(0.26 / DUCK_RES);
-    this.continueNote = this.text(0, 0, '', { font: 'mono', size: 11, color: '#8fa3b5', spacing: 1.2 }).setOrigin(0.5);
+    this.continueNote = this.text(0, 0, '', { font: 'mono', size: 12, color: '#8fa3b5', spacing: 1.2 }).setOrigin(0.5);
     this.confetti = this.add
       .particles(0, 0, TEX.shard, {
         emitting: false,
@@ -861,10 +861,10 @@ export class UIScene extends Phaser.Scene {
     const side = 16;
 
     this.distLabel.setPosition(side, top);
-    this.distValue.setPosition(side, top + 12);
-    this.subValue.setPosition(side, top + 44);
+    this.distValue.setPosition(side, top + 15);
+    this.subValue.setPosition(side, top + 47);
     this.rightLabel.setPosition(w - side, top);
-    this.rightValue.setPosition(w - side, top + 12);
+    this.rightValue.setPosition(w - side, top + 15);
     // Music, sound and effects sit top-right in menus; during a run only the
     // pause button shows (no accidental mutes mid-run).
     this.musicBtn.setPosition(w - side - 24 - 104, top + 22);
@@ -1777,7 +1777,7 @@ export class UIScene extends Phaser.Scene {
     bg.lineStyle(2, 0xffd21f, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 20);
     const icon = this.add.image(-w / 2 + 34, 0, TEX.duck).setScale(0.42 / DUCK_RES);
     const title = this.text(-w / 2 + 64, -14, 'REACTOR READY!', { size: 15, color: '#ffd21f', spacing: 1 }).setOrigin(0, 0.5);
-    this.spinBannerText = this.text(-w / 2 + 64, 10, '', { font: 'mono', size: 10, color: css.ink, spacing: 1 }).setOrigin(0, 0.5);
+    this.spinBannerText = this.text(-w / 2 + 64, 10, '', { font: 'mono', size: 12, color: css.ink, spacing: 0.6 }).setOrigin(0, 0.5);
     // A big chevron says "tap me"; the text rows keep clear of it.
     const go = this.text(w / 2 - 20, 0, '›', { size: 34, color: '#ffd21f' }).setOrigin(0.5);
     const hit = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
