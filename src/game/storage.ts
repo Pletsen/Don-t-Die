@@ -9,6 +9,7 @@ const KEYS = {
   music: 'dontdie_music',
   sound: 'dontdie_sound',
   fxReduced: 'dontdie_fx_reduced',
+  haptics: 'dontdie_haptics',
   stars: 'dontdie_level_stars',
   rainbow: 'dontdie_rainbow',
   warps: 'dontdie_warps',
@@ -103,6 +104,8 @@ export const save = {
     write(KEYS.intro, '1');
   },
   fxReduced: read(KEYS.fxReduced) === null ? prefersReducedMotion : read(KEYS.fxReduced) === '1',
+  /** Vibration, on its own switch. Until it is saved, reduced FX sets the default to off. */
+  haptics: read(KEYS.haptics) === null ? !(read(KEYS.fxReduced) === null ? prefersReducedMotion : read(KEYS.fxReduced) === '1') : read(KEYS.haptics) === '1',
 
   /** Best star rating per level id (0 = never cleared). */
   stars: readStars(),
@@ -152,5 +155,9 @@ export const save = {
   setFxReduced(v: boolean) {
     this.fxReduced = v;
     write(KEYS.fxReduced, v ? '1' : '0');
+  },
+  setHaptics(v: boolean) {
+    this.haptics = v;
+    write(KEYS.haptics, v ? '1' : '0');
   },
 };
