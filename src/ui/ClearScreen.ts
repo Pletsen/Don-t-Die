@@ -131,6 +131,11 @@ export class ClearScreen {
     this.rewardSum.setPosition(this.cx - total / 2 + 16 + gap, this.rewardY);
   }
 
+  /** Top edge of the card. */
+  get top() {
+    return this.box.y;
+  }
+
   /** Bottom edge of the card, for things that sit below it. */
   get bottom() {
     return this.box.y + this.box.h;

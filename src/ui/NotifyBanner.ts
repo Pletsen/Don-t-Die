@@ -13,6 +13,8 @@ const H_COMPACT = 44;
 const HOLD = 2200;
 /** Shorter holds while more banners are waiting. */
 const HOLD_BUSY = 1500;
+/** How far a banner drops on screens with a top bar (the bar is ~56 px tall). */
+const BAR_DROP = 56;
 
 /**
  * Banners that slide down from the top (below the notch): mission done,
@@ -172,10 +174,33 @@ export class NotifyBanner {
     this.dismiss();
   }
 
+  /**
+   * Screens with a top bar (the menu's icon row, the level map's tabs and BACK,
+   * Records, Daily) keep it clear: the banner drops below it, to about
+   * y = 64 + safe area. Screens that hold their banners back instead (REACTOR,
+   * HOW TO PLAY, a death or clear card the banner would sit on) are handled by
+   * `setPaused`; nothing else decides where a banner goes.
+   */
+  setBar(on: boolean) {
+    if (on === this.bar) return;
+    this.bar = on;
+    if (!this.showing) return;
+    this.scene.tweens.killTweensOf(this.root);
+    this.scene.tweens.add({ targets: this.root, y: this.restY(), duration: 180, ease: 'Cubic.easeOut' });
+  }
+
+  private bar = false;
+
   private restY() {
     // In a run, sit under the HUD's distance readout and the combo badge
     // (centred at top + 76, 34 high), so the two never overlap.
-    return this.inRun ? this.top + 110 + H_COMPACT / 2 : this.top + H / 2;
+    if (this.inRun) return this.top + 110 + H_COMPACT / 2;
+    return (this.bar ? this.top + BAR_DROP : this.top) + H / 2;
+  }
+
+  /** Where the banner's bottom edge is when it sits at rest outside a run (for cards that must stay uncovered). */
+  bottomEdge(bar: boolean) {
+    return (bar ? this.top + BAR_DROP : this.top) + H;
   }
 
   private next() {

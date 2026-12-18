@@ -951,6 +951,7 @@ export class UIScene extends Phaser.Scene {
     this.pauseSheet.setVisible(false);
     this.countdown.setVisible(false);
     this.mode = 'menu';
+    this.syncBanner();
     this.banner.setInRun(false);
     this.hideScreens();
     this.fadeOut(this.select.root);
@@ -1435,7 +1436,7 @@ export class UIScene extends Phaser.Scene {
 
   private onDied(d: DeathData) {
     this.mode = 'dead';
-    this.banner.setInRun(false);
+    // (Settled after the card is laid out, below: see syncBanner.)
     this.pauseSheet.setVisible(false);
     this.countdown.setVisible(false);
     this.tapsFrom = this.time.now + 300;
@@ -1532,6 +1533,8 @@ export class UIScene extends Phaser.Scene {
       this.game.events.emit(EV.continueDecline);
     }
     this.layoutOver();
+    this.syncBanner();
+    this.banner.setInRun(false);
 
     this.over.setVisible(true).setAlpha(0).setY(32);
     this.tweens.add({ targets: this.scrim, alpha: 0.78, duration: 220 });
@@ -1749,6 +1752,7 @@ export class UIScene extends Phaser.Scene {
     this.mode = 'clear';
     this.lastClear = d;
     this.prepareCard('clear');
+    this.syncBanner();
     this.banner.setInRun(false);
     this.pauseSheet.setVisible(false);
     this.countdown.setVisible(false);
@@ -1902,6 +1906,26 @@ export class UIScene extends Phaser.Scene {
     return '';
   }
 
+  /**
+   * Where banners (missions, achievements, records) may show. Simplest rule
+   * that keeps every screen's controls free: on the menu a banner drops below
+   * the icon row (y = 64 + safe area); on screens with a top bar and tabs
+   * (levels, Records, Daily), in the REACTOR, in HOW TO PLAY and the tip
+   * cards, under an intro card or tour, and on a death or clear card whose top
+   * the banner would land on (small phones) it waits, and shows on the next
+   * screen that has room (usually the menu). In a run banners are compact
+   * and sit under the HUD (see NotifyBanner).
+   */
+  private syncBanner() {
+    const bar = this.mode === 'menu';
+    this.banner.setBar(bar);
+    const edge = this.banner.bottomEdge(bar) + 8;
+    const onCard =
+      (this.mode === 'dead' && this.overBox.y < edge) || (this.mode === 'clear' && this.clearScreen.top < edge);
+    const busy = this.mode === 'skins' || this.mode === 'howto' || this.mode === 'select' || this.mode === 'records' || this.mode === 'daily';
+    this.banner.setPaused(busy || this.coach.active || onCard);
+  }
+
   // --- Per-frame animation ---------------------------------------------------
 
   update(time: number) {
@@ -1931,7 +1955,7 @@ export class UIScene extends Phaser.Scene {
 
     if (this.mode === 'select') this.select.update(time);
     if (this.mode === 'skins') this.shop.update(time);
-    this.banner.setPaused((this.mode === 'skins' && this.shop.revealing) || this.coach.active);
+    this.syncBanner();
     this.coach.update(time);
     if (this.mode === 'daily') this.daily.update(time);
     if (this.mode === 'records') this.records.update(time);
