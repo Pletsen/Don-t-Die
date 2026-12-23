@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { PLAYER } from '../data/balance';
 import { DIFFICULTY } from '../data/difficulty';
 import { getLevel, LEVEL_COUNT, type LevelDef } from '../data/levels';
@@ -171,11 +172,31 @@ export class Game {
         sat: { value: 1.08 },
         hurt: { value: 0 },
         lift: { value: 0 },
+        sunUv: { value: new THREE.Vector2() },
+        sunCol: { value: new THREE.Color() },
+        rays: { value: 0 },
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform sampler2D tDiffuse; uniform float vig; uniform vec3 tint; uniform float sat; uniform float hurt; uniform float lift; varying vec2 vUv;
+        uniform vec2 sunUv; uniform vec3 sunCol; uniform float rays;
         void main(){
           vec3 c = texture2D(tDiffuse, vUv).rgb;
+          ${
+            q.rays
+              ? `if (rays > 0.0) {
+            // light shafts: march towards the sun and gather the bright sky seen between the trees
+            vec2 st = (sunUv - vUv) * 0.85 / 18.0;
+            vec2 p = vUv + st * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+            float sum = 0.0, w = 1.0;
+            for (int i = 0; i < 18; i++) {
+              sum += min(max(dot(texture2D(tDiffuse, clamp(p, 0.0, 1.0)).rgb, vec3(0.33)) - 0.55, 0.0), 1.2) * w;
+              w *= 0.95;
+              p += st;
+            }
+            c += sunCol * sum * rays / 18.0;
+          }`
+              : ''
+          }
           c += lift * vec3(0.6, 0.8, 1.0);
           float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
           c = mix(vec3(l), c, sat * (1.0 - 0.6 * hurt)) * tint;
@@ -186,7 +207,11 @@ export class Game {
     });
     this.composer.addPass(this.gradePass);
     this.composer.addPass(new OutputPass());
+    // without multisampling the leaves and grass crawl; FXAA is one cheap pass
+    this.fxaa = undefined;
+    if (!q.msaa) this.composer.addPass((this.fxaa = new ShaderPass(FXAAShader)));
     this.composer.setSize(w, h);
+    this.sizeFxaa();
     if (this.level) this.applyGrade();
   }
 
@@ -200,11 +225,30 @@ export class Game {
     this.gradePass.uniforms.vig.value = g?.vignette ?? 0.36 + tod * 0.16;
   }
 
+  private sizeFxaa() {
+    const pr = this.renderer.getPixelRatio();
+    this.fxaa?.uniforms.resolution.value.set(1 / (window.innerWidth * pr), 1 / (window.innerHeight * pr));
+  }
+
+  /** Aims the light shafts at the sun on screen; they fade out as it leaves the view. */
+  private updateRays() {
+    const u = this.gradePass.uniforms;
+    const p = this.sunPos.copy(this.world.sunDirection).multiplyScalar(50).add(this.camera.position).project(this.camera);
+    const front = this.world.sunDirection.dot(this.camera.getWorldDirection(this.camDir));
+    u.sunUv.value.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5);
+    u.sunCol.value.copy(this.world.sun.color);
+    u.rays.value = THREE.MathUtils.smoothstep(front, 0.25, 0.8) * 0.9 * (1 - this.world.night);
+  }
+  private sunPos = new THREE.Vector3();
+  private camDir = new THREE.Vector3();
+  private fxaa?: ShaderPass;
+
   private resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.renderer.setSize(w, h);
     this.composer?.setSize(w, h);
+    this.sizeFxaa();
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -227,7 +271,7 @@ export class Game {
       if (m.geometry) free(m.geometry);
       const mats = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : [];
       for (const mat of mats) {
-        for (const v of Object.values(mat as unknown as Record<string, unknown>)) if (v instanceof THREE.Texture) free(v);
+        for (const v of Object.values(mat as unknown as Record<string, unknown>)) if (v instanceof THREE.Texture && !v.userData.shared) free(v);
         free(mat);
       }
     });
@@ -1332,6 +1376,7 @@ export class Game {
     this.gradePass.uniforms.hurt.value = this.state === 'playing' ? Math.max(0, 1 - this.player.hp / this.stats.maxHealth - 0.5) : 0;
     if (render) {
       this.renderer.info.reset();
+      this.updateRays();
       this.composer.render(dt);
     }
     this.input.endFrame();

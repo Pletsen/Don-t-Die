@@ -45,13 +45,13 @@ export class Sky {
           vec3 col = mix(horizon, top, pow(h, 0.55));
           float sd = max(dot(d, sunDir), 0.0);
           // glow: a wide warm haze around the sun, a tight cold halo around the moon
-          float glow = mix(pow(sd, 6.0) * 0.3 + pow(sd, 48.0) * 0.6, pow(sd, 90.0) * 0.35 + pow(sd, 900.0) * 0.4, moon);
+          float glow = mix(pow(sd, 8.0) * 0.16 + pow(sd, 60.0) * 0.35 + pow(sd, 600.0) * 1.2, pow(sd, 90.0) * 0.35 + pow(sd, 900.0) * 0.4, moon);
           col += sunColor * glow;
           // disc
           float ang = acos(clamp(dot(d, sunDir), -1.0, 1.0));
           if (moon < 0.5) {
-            float disc = smoothstep(0.03, 0.026, ang);
-            col += sunColor * disc * 7.0;
+            float disc = smoothstep(0.016, 0.012, ang);
+            col += sunColor * disc * 14.0;
           } else {
             float R = 0.034;
             float disc = smoothstep(R, R * 0.93, ang);
@@ -69,14 +69,14 @@ export class Sky {
           // clouds
           vec2 uv = d.xz / (d.y + 0.22) * 0.55 + vec2(time * 0.006, time * 0.002);
           float c1 = fbm(uv * 1.3);
-          float cover = smoothstep(0.46 - 0.12 * (1.0 - night), 0.82, c1) * smoothstep(0.0, 0.18, d.y);
+          float cover = smoothstep(0.47, 0.74, c1) * smoothstep(0.0, 0.18, d.y);
           float lit = clamp(0.45 + 0.3 * dot(normalize(vec3(d.xz, 0.0)).xy, sunDir.xz) + 0.35 * (1.0 - fbm(uv * 1.3 + sunDir.xz * 0.12)), 0.0, 1.0);
           vec3 cloudShade = mix(top * 0.6, horizon * 0.8, 0.35);
           vec3 cloudLit = mix(horizon, sunColor, 0.55) * (1.0 - 0.7 * night) + vec3(0.03) * night;
           vec3 cloud = mix(cloudShade, cloudLit, lit);
           col = mix(col, cloud, cover * (0.9 - 0.3 * night));
           // melt into the fog at and below the horizon so the dome meets the fogged world without a seam
-          col = mix(fogCol, col, smoothstep(-0.03, 0.2, d.y));
+          col = mix(fogCol, col, smoothstep(-0.02, 0.16, d.y));
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

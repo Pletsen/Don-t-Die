@@ -35,7 +35,7 @@ const KEYS: { at: number; l: Lighting }[] = [
     l: {
       sunElevation: 32, sunAzimuth: -0.55, sunColor: 0xffe2b0, sunIntensity: 3.1,
       hemiSky: 0x9fbfe0, hemiGround: 0x4a3f2a, hemiIntensity: 0.8,
-      fogColor: 0xc4cbbd, fogDensity: 0.009, skyTop: 0x4f86c6, skyHorizon: 0xe6dcc4, exposure: 1.0, moon: 0,
+      fogColor: 0xa9bcbf, fogDensity: 0.0095, skyTop: 0x2f6fc0, skyHorizon: 0xbcd0dc, exposure: 1.0, moon: 0,
       gradeR: 1.03, gradeG: 1.0, gradeB: 0.95, gradeSat: 1.05, gradeVignette: 0.36, gradeLift: 0,
     },
   },
@@ -44,7 +44,7 @@ const KEYS: { at: number; l: Lighting }[] = [
     l: {
       sunElevation: 15, sunAzimuth: -0.55, sunColor: 0xffc27a, sunIntensity: 2.7,
       hemiSky: 0x9aa8c0, hemiGround: 0x4a3a26, hemiIntensity: 0.65,
-      fogColor: 0xd0b08c, fogDensity: 0.012, skyTop: 0x4a6fa8, skyHorizon: 0xf2c48a, exposure: 1.0, moon: 0,
+      fogColor: 0xc09a74, fogDensity: 0.012, skyTop: 0x35609f, skyHorizon: 0xe8b67c, exposure: 1.0, moon: 0,
       gradeR: 1.06, gradeG: 0.99, gradeB: 0.92, gradeSat: 1.08, gradeVignette: 0.4, gradeLift: 0,
     },
   },
@@ -60,18 +60,18 @@ const KEYS: { at: number; l: Lighting }[] = [
   {
     at: 0.68, // blue hour: the moon has risen behind-right
     l: {
-      sunElevation: 12, sunAzimuth: 2.4, sunColor: 0x7088c8, sunIntensity: 0.45,
-      hemiSky: 0x3a4a78, hemiGround: 0x14161a, hemiIntensity: 0.42,
-      fogColor: 0x1e2a40, fogDensity: 0.025, skyTop: 0x0d1430, skyHorizon: 0x34466c, exposure: 1.1, moon: 1,
+      sunElevation: 12, sunAzimuth: 2.4, sunColor: 0x86a0e0, sunIntensity: 0.95,
+      hemiSky: 0x4a5e94, hemiGround: 0x1a1e24, hemiIntensity: 0.7,
+      fogColor: 0x24344e, fogDensity: 0.021, skyTop: 0x0d1430, skyHorizon: 0x34466c, exposure: 1.1, moon: 1,
       gradeR: 0.92, gradeG: 0.97, gradeB: 1.08, gradeSat: 0.85, gradeVignette: 0.5, gradeLift: 0.003,
     },
   },
   {
     at: 1, // night
     l: {
-      sunElevation: 40, sunAzimuth: 2.4, sunColor: 0x9db4ff, sunIntensity: 0.7,
-      hemiSky: 0x2a3a60, hemiGround: 0x0a0d0c, hemiIntensity: 0.35,
-      fogColor: 0x0c1420, fogDensity: 0.03, skyTop: 0x02040c, skyHorizon: 0x101a2c, exposure: 1.15, moon: 1,
+      sunElevation: 40, sunAzimuth: 2.4, sunColor: 0xa8c0ff, sunIntensity: 1.5,
+      hemiSky: 0x3a5080, hemiGround: 0x10151a, hemiIntensity: 0.7,
+      fogColor: 0x14202f, fogDensity: 0.024, skyTop: 0x02040c, skyHorizon: 0x101a2c, exposure: 1.15, moon: 1,
       gradeR: 0.85, gradeG: 0.95, gradeB: 1.12, gradeSat: 0.75, gradeVignette: 0.55, gradeLift: 0.004,
     },
   },

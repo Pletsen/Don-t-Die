@@ -6,7 +6,8 @@ import { qualityProfile } from '../game/settings';
 import { Cave } from './Cave';
 import { Horizon, Sky } from './Sky';
 import { buildVegetation, type VegChunk, type WindUniforms } from './Vegetation';
-import { groundTexture, trailTexture } from './textures';
+import { tex } from './assets';
+import { groundMaterial, trailMaterial } from './ground';
 
 interface Collider {
   x: number;
@@ -172,10 +173,15 @@ export class World {
     });
     this.chunks = veg.chunks;
     this.roots.push(...veg.chunks.map((c) => c.mesh));
-    this.buildTerrain(rng);
+    this.buildTerrain();
     this.buildTrail();
     this.cave = this.buildCave();
     this.spawn.y = this.height(this.spawn.x, this.spawn.z);
+  }
+
+  /** Towards the sun or moon. */
+  get sunDirection(): THREE.Vector3 {
+    return this.sunDir;
   }
 
   private add(...objs: THREE.Object3D[]) {
@@ -202,7 +208,7 @@ export class World {
     return h;
   }
 
-  private buildTerrain(rng: Rng) {
+  private buildTerrain() {
     const L = this.level.length;
     const W = this.level.width + 80;
     const D = L + 120;
@@ -214,12 +220,12 @@ export class World {
     geo.translate(0, 0, -L / 2);
     const p = geo.attributes.position;
     const colors = new Float32Array(p.count * 3);
+    const litters = new Float32Array(p.count);
     const c = new THREE.Color();
-    const dirt = new THREE.Color(0.34, 0.26, 0.18);
-    const moss = new THREE.Color(0.14, 0.28, 0.09);
-    const leaf = new THREE.Color(0.42, 0.24, 0.1);
-    const dry = new THREE.Color(0.38, 0.36, 0.17);
-    const damp = new THREE.Color(0.1, 0.17, 0.08);
+    // tints on top of the photographed ground (1 = as photographed)
+    const moss = new THREE.Color(0.62, 0.95, 0.42);
+    const dry = new THREE.Color(1.3, 1.12, 0.72);
+    const damp = new THREE.Color(0.45, 0.5, 0.42);
     const night = this.night;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i);
@@ -233,12 +239,11 @@ export class World {
       const macro = 0.5 + 0.5 * Math.sin(x * 0.027 + 1.1 + Math.sin(z * 0.019) * 1.5) * Math.sin(z * 0.023 - 0.4);
       // hollows (terrain lower than its surroundings) are damp and dark
       const lap = (this.height(x + 4, z) + this.height(x - 4, z) + this.height(x, z + 4) + this.height(x, z - 4)) / 4 - h;
-      c.setRGB(0.19 + patch * 0.1, 0.32 + patch * 0.13, 0.12 + patch * 0.05);
-      c.lerp(dry, Math.max(0, macro - 0.45) * 0.7);
-      c.lerp(moss, Math.max(0, Math.sin(x * 0.31 + z * 0.23)) * 0.25);
-      c.lerp(leaf, litter * 0.45);
-      c.lerp(damp, Math.min(0.55, Math.max(0, lap * 1.4)));
-      c.lerp(dirt, trail * 0.8);
+      c.setRGB(0.8 + patch * 0.22, 0.9 + patch * 0.2, 0.68 + patch * 0.12);
+      c.lerp(dry, Math.max(0, macro - 0.45) * 0.9);
+      c.lerp(moss, Math.max(0, Math.sin(x * 0.31 + z * 0.23)) * 0.45);
+      c.lerp(damp, Math.min(0.6, Math.max(0, lap * 1.4)));
+      litters[i] = Math.min(1, litter * 0.85 + trail * 0.25);
       // soft shadow blobs under trees and rocks
       let ao = 1;
       for (let dx = -1; dx <= 1; dx++)
@@ -247,8 +252,10 @@ export class World {
           if (!cell) continue;
           for (const col of cell) {
             const d = Math.hypot(x - col.x, z - col.z);
-            const reach = col.r + (col.h > 3 ? 1.8 : 0.9);
-            if (d < reach) ao = Math.min(ao, 0.5 + 0.5 * (d / reach));
+            const reach = col.r + (col.h > 3 ? 2.4 : 0.9);
+            if (d < reach) ao = Math.min(ao, 0.45 + 0.55 * (d / reach));
+            // needles and leaves pile up under the trees
+            if (col.h > 3) litters[i] = Math.max(litters[i], 1 - Math.max(0, d - 1) / 3);
           }
         }
       c.multiplyScalar(ao * (1 - night * 0.2));
@@ -258,9 +265,8 @@ export class World {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
-    const tex = groundTexture(rng.int(1, 99999), W / 6, D / 6);
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, bumpMap: tex, bumpScale: 3, roughness: 1, metalness: 0 });
-    const mesh = new THREE.Mesh(geo, mat);
+    geo.setAttribute('aLitter', new THREE.BufferAttribute(litters, 1));
+    const mesh = new THREE.Mesh(geo, groundMaterial(tex('ground'), tex('ground_n'), tex('litter'), tex('litter_n')));
     mesh.receiveShadow = true;
     this.add(mesh);
   }
@@ -274,7 +280,7 @@ export class World {
     const z0 = 12;
     const z1 = -L - 6;
     const across = 6;
-    const width = 3.2;
+    const width = 3.8;
     const rows = Math.ceil((z0 - z1) / 1.0);
     const pos = new Float32Array((rows + 1) * (across + 1) * 3);
     const uv = new Float32Array((rows + 1) * (across + 1) * 2);
@@ -296,7 +302,7 @@ export class World {
         pos[k + 1] = this.height(x, zz) + 0.035;
         pos[k + 2] = zz;
         uv[(r * (across + 1) + a) * 2] = a / across;
-        uv[(r * (across + 1) + a) * 2 + 1] = ((z0 - z) / width) * 0.5;
+        uv[(r * (across + 1) + a) * 2 + 1] = z0 - z;
       }
     }
     for (let r = 0; r < rows; r++)
@@ -305,24 +311,15 @@ export class World {
         const i1 = i0 + 1;
         const i2 = i0 + across + 1;
         const i3 = i2 + 1;
-        idx.push(i0, i2, i1, i1, i2, i3);
+        idx.push(i0, i1, i2, i1, i3, i2);
       }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const tex = trailTexture();
-    const mat = new THREE.MeshStandardMaterial({
-      map: tex,
-      transparent: true,
-      depthWrite: false,
-      roughness: 1,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-      color: new THREE.Color(1, 1, 1).multiplyScalar(1 - this.night * 0.2),
-    });
+    const mat = trailMaterial(tex('trail'), tex('trail_n'), width);
+    mat.color.setRGB(1.25, 1.02, 0.8).multiplyScalar(1 - this.night * 0.2);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.renderOrder = -1;
@@ -648,7 +645,7 @@ export class World {
     if (this.scene.environment) texs.add(this.scene.environment);
     geos.forEach((g) => g.dispose());
     mats.forEach((m) => m.dispose());
-    texs.forEach((t) => t.dispose());
+    texs.forEach((t) => !t.userData.shared && t.dispose());
     this.disposables.forEach((d) => d.dispose());
     this.disposables = [];
     this.roots = [];
