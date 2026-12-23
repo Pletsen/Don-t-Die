@@ -54,7 +54,7 @@ export interface BossDef {
 export const BOSSES: Record<BossId, BossDef> = {
   alfaulv: {
     id: 'alfaulv', level: 10, name: 'Alfaulven', base: 'ulv', scale: 1.4,
-    hp: 280, walk: 2.2, run: 9.8, accel: 16, turnRate: 7, phases: [0.6, 0.25], punishMul: 1.5,
+    hp: 440, walk: 2.2, run: 9.8, accel: 16, turnRate: 7, phases: [0.6, 0.25], punishMul: 1.5,
     meat: 6, shards: 25, trophies: 2, rim: 0x8fb0ff, color: 0x2c2c30, accent: 0x8a8a90, dark: 0x16161a, eyeshine: 0xffb84a,
     attacks: {
       lunge: { min: 0, max: 7, weight: 3, telegraph: 0.6, commit: 0.25, active: 0.35, recovery: 0.6, damage: 16, phase: 1 },

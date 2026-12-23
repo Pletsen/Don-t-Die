@@ -201,6 +201,12 @@ export class Hud {
     this.tipTimer = seconds;
   }
 
+  /** Fades the open tip early, once the player has done what it says. */
+  endTip(text: string) {
+    if (this.pendingTip?.text === text) this.pendingTip = null;
+    if (this.tipTimer > 0 && this.q.tip.textContent === text) this.tipTimer = Math.min(this.tipTimer, 0.4);
+  }
+
   hitMarker() {
     this.hitTimer = 0.18;
   }

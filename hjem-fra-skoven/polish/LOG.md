@@ -50,3 +50,28 @@ Regler: se `POLISH.md` i projektmappen. Kort om afvigelser, besluttet med Søren
 - Måling efter (headless, 600 frames uden rendering med alle rovdyr i jagt): CPU pr. frame 1,05 ms (bane 1),
   0,86 ms (bane 15), 1,05 ms (bane 30). Én frame: 252 / 238 / 207 draw calls, 724k / 835k / 848k trekanter,
   60 / 70 / 72 shader-programmer. Baseline fra perf-auditor kommer i `polish/baseline/perf/`.
+
+## Iteration 5 – Grafik: hele skoven, dyrene og jægeren
+- Skov: fotograferede CC0-teksturer (blade, bark, jord, sten) samlet af `tools/build_textures.py`. Lysstråler, FXAA, blåere dag og lysere nat.
+- Rettet gammel fejl: stien vendte bagsiden op og var aldrig blevet tegnet.
+- Dyr: kroppens dele smeltes til én sammenhængende hud (`src/animals/skin.ts`) med pelsskær. Øjnene lyser i mørke. Ulv og ræv har nye proportioner.
+- Jæger: uldstof, kappe med folder, pelskrave. Kameraet ved sigte er flyttet lidt ud (1,9 → 2,2 m), så byttet er frit.
+- Træfglimt på dyr dæmpet fra helt hvidt til et svagt skær.
+- Hule: sten med rigtig tekstur og mos, blødere røg. Menuen glider nu hen ad stien, og hulen ses ved siden af kortet.
+
+## Iteration 6 – Bosser, lyd og hjælp (ændrer spiloplevelsen)
+- **Bosskampe er dueller**: når bossen vågner, trækker andre dyr sig (undtagen alfaulvens egen flok, og dyr du selv skyder).
+  Målt med en robot (45 skade hvert 1,6 s, 65 % træf): træf på jægeren faldt fra 13 til 2 (elg) og fra 31 til 2 (bjørn).
+  Robotten undviger mekanisk, så tallene siger ikke, hvor svær kampen er for et menneske.
+- **Alfaulvens liv: 280 → 440**. Før døde den på 8 s, nu 14 s med samme robot.
+- Buske og graner holdes fri af stien. Nætterne er lysere.
+- Lyd: pilen høres suse, kasteøkser snurrer, knapper har en svag hover-lyd. `step_snow` og `step_wood` bruges stadig ikke.
+- Hjælpen om at spænde buen forsvinder efter første rigtige skud. Banenumre, der ikke er åbnet, kan læses.
+- Præcision: 150 af 150 fulde skud ramte rådyr, hare og ulv på 5-38 m med sigtet på dyret.
+
+## Iteration 7 – Ydelse
+- Fjerne træer bruger en let udgave (`treeLod`), og Lav/Mellem tegner skyggerne hver 3./2. frame (`shadowEvery`). Skyggekortet frigives nu ved baneskift.
+- Trekanter pr. frame på bane 1 / 12 / 25 (tusinder), før: 847 / 1354 / 1493 på Høj.
+  Efter, Høj: 802 / 1163 / 1268. Mellem: 408 / 561 / 606 i frames uden skygge. Lav: 329 / 757 (med skygge) / 483.
+- Rigtig fps kan ikke måles i containeren (ingen grafikkort).
+- Kontrol: alle 30 baner starter, bane 1, 6, 10, 15, 20 og 30 er gået fra start til hule uden at sidde fast, og alle tre bosser er kæmpet til ende.

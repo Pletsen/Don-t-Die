@@ -42,6 +42,7 @@ export class World {
   readonly sky: Sky;
   readonly horizon: Horizon;
   readonly sun: THREE.DirectionalLight;
+  private treeLod = 30;
   /** The hunter's lantern light (kept under its old name). */
   readonly torch: THREE.PointLight;
   /** Lantern model; World places it at the hunter's belt every frame. */
@@ -130,6 +131,7 @@ export class World {
       envSky.dispose();
       this.disposables.push(rt);
     }
+    this.treeLod = q.treeLod;
     this.sun = new THREE.DirectionalLight(L.sunColor, L.sunIntensity);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(q.shadowMap, q.shadowMap);
@@ -332,7 +334,7 @@ export class World {
     const cz = -L;
     const y = this.height(cx, cz);
     this.caveEntrance.set(cx, y, cz + 3);
-    const cave = new Cave(this.night, this.light.fogColor, this.light.hemiGround);
+    const cave = new Cave(this.night, this.light.fogColor);
     cave.group.position.set(cx, y, cz);
     this.cavePos.set(cx, y, cz);
     cave.beacon.position.copy(this.cavePos);
@@ -593,6 +595,12 @@ export class World {
     for (const c of this.chunks) {
       const dz = cz < c.z0 ? c.z0 - cz : cz > c.z1 ? cz - c.z1 : 0;
       c.mesh.visible = dz < Math.min(vd, c.maxDist);
+      if (c.far && c.mesh.visible) {
+        // 3 m of slack, so a chunk on the border does not flicker between the two
+        const isFar = c.mesh.geometry === c.far;
+        const wantFar = dz > (isFar ? this.treeLod - 3 : this.treeLod);
+        if (wantFar !== isFar) c.mesh.geometry = wantFar ? c.far : c.near;
+      }
     }
 
     // ---------- smoke beacon: pulled inside the view distance when the cave is further away ----------
@@ -646,6 +654,7 @@ export class World {
     geos.forEach((g) => g.dispose());
     mats.forEach((m) => m.dispose());
     texs.forEach((t) => !t.userData.shared && t.dispose());
+    this.sun.dispose(); // frees the shadow map
     this.disposables.forEach((d) => d.dispose());
     this.disposables = [];
     this.roots = [];

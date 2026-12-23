@@ -49,7 +49,7 @@ export const NOISE = {
 export const CAMERA = {
   sensitivity: 0.0022, // radians per pixel, times settings.sensitivity
   hip: { distance: 3.4, shoulder: 0.7, height: 1.65, fov: 68 }, // hip fov is replaced by settings.fov
-  aim: { distance: 1.9, shoulder: 0.75, height: 1.7, fov: 48 }, // aim fov scales with settings.fov
+  aim: { distance: 2.2, shoulder: 0.82, height: 1.7, fov: 48 }, // aim fov scales with settings.fov
   aimRate: 10, // blend speed hip <-> aim (1/s)
   pitchMin: -0.55,
   pitchMax: 0.85,

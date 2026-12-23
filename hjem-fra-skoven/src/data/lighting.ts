@@ -61,7 +61,7 @@ const KEYS: { at: number; l: Lighting }[] = [
     at: 0.68, // blue hour: the moon has risen behind-right
     l: {
       sunElevation: 12, sunAzimuth: 2.4, sunColor: 0x86a0e0, sunIntensity: 0.95,
-      hemiSky: 0x4a5e94, hemiGround: 0x1a1e24, hemiIntensity: 0.7,
+      hemiSky: 0x4a5e94, hemiGround: 0x1a1e24, hemiIntensity: 0.95,
       fogColor: 0x24344e, fogDensity: 0.021, skyTop: 0x0d1430, skyHorizon: 0x34466c, exposure: 1.1, moon: 1,
       gradeR: 0.92, gradeG: 0.97, gradeB: 1.08, gradeSat: 0.85, gradeVignette: 0.5, gradeLift: 0.003,
     },
@@ -70,8 +70,8 @@ const KEYS: { at: number; l: Lighting }[] = [
     at: 1, // night
     l: {
       sunElevation: 40, sunAzimuth: 2.4, sunColor: 0xa8c0ff, sunIntensity: 1.5,
-      hemiSky: 0x3a5080, hemiGround: 0x10151a, hemiIntensity: 0.7,
-      fogColor: 0x14202f, fogDensity: 0.024, skyTop: 0x02040c, skyHorizon: 0x101a2c, exposure: 1.15, moon: 1,
+      hemiSky: 0x4a6294, hemiGround: 0x182028, hemiIntensity: 1.15,
+      fogColor: 0x1a2a40, fogDensity: 0.024, skyTop: 0x02040c, skyHorizon: 0x101a2c, exposure: 1.15, moon: 1,
       gradeR: 0.85, gradeG: 0.95, gradeB: 1.12, gradeSat: 0.75, gradeVignette: 0.55, gradeLift: 0.004,
     },
   },

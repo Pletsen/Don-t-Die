@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { BodyDef, SpeciesDef } from '../data/animals';
+import { softDot } from '../world/textures';
+import { buildSkin, type SkinMesh, type SoftPart } from './skin';
 
 /**
  * Procedural animal models.
@@ -27,6 +29,7 @@ export interface AnimalModel {
   wings: THREE.Bone[];
   mat: THREE.MeshStandardMaterial;
   eyeMat: THREE.MeshStandardMaterial;
+  shine: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   /** Kept for older code: the materials that take the hit flash. */
   mats: THREE.MeshStandardMaterial[];
   top: number; // height of the highest point, for the alert marker
@@ -81,19 +84,19 @@ let furTex: THREE.CanvasTexture | null = null;
 /** Directional fur streaks: soft vertical strands with a little clumping. Used as colour and bump map. */
 function furTexture(): THREE.CanvasTexture {
   if (furTex) return furTex;
-  const S = 128;
+  const S = 256;
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d')!;
-  g.fillStyle = 'rgb(225,225,225)';
+  g.fillStyle = 'rgb(176,176,176)';
   g.fillRect(0, 0, S, S);
   let seed = 1234567;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 1400; i++) {
+  for (let i = 0; i < 5200; i++) {
     const x = rnd() * S;
     const y = rnd() * S;
-    const len = 6 + rnd() * 14;
-    const v = 170 + Math.floor(rnd() * 85);
+    const len = 10 + rnd() * 26;
+    const v = 96 + Math.floor(rnd() * 159);
     g.strokeStyle = `rgba(${v},${v},${v},0.55)`;
     g.lineWidth = 0.6 + rnd() * 1.1;
     g.beginPath();
@@ -149,6 +152,7 @@ class Builder {
   U: number[] = [];
   C: number[] = [];
   S: number[] = [];
+  W: number[] = [];
   I: number[] = [];
   top = 0;
 
@@ -189,7 +193,8 @@ class Builder {
       const noise = 1 + (hash3(_v.x * 9, _v.y * 9, _v.z * 9) - 0.5) * o.rough;
       const k = shade * noise;
       this.C.push(r * k, g * k, b * k);
-      this.S.push(bone);
+      this.S.push(bone, 0, 0, 0);
+      this.W.push(1, 0, 0, 0);
     }
     if (geo.index) {
       const idx = geo.index;
@@ -197,21 +202,30 @@ class Builder {
     } else for (let i = 0; i < pos.count; i++) this.I.push(base + i);
   }
 
+  /** Appends a melted skin. */
+  addSkin(m: SkinMesh) {
+    const base = this.P.length / 3;
+    const push = (a: number[], b: number[]) => {
+      for (const v of b) a.push(v);
+    };
+    push(this.P, m.pos);
+    push(this.N, m.nor);
+    push(this.U, m.uv);
+    push(this.C, m.col);
+    push(this.S, m.si);
+    push(this.W, m.sw);
+    for (const i of m.idx) this.I.push(base + i);
+    for (let i = 1; i < m.pos.length; i += 3) this.top = Math.max(this.top, m.pos[i]);
+  }
+
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
-    const n = this.P.length / 3;
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.U, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.C, 3));
-    const si = new Uint16Array(n * 4);
-    const sw = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) {
-      si[i * 4] = this.S[i];
-      sw[i * 4] = 1;
-    }
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
-    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.S, 4));
+    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.W, 4));
     g.setIndex(this.I);
     return g;
   }
@@ -226,11 +240,33 @@ function qDir(from: THREE.Vector3, dir: THREE.Vector3): THREE.Quaternion {
   return new THREE.Quaternion().setFromUnitVectors(from, _v.copy(dir).normalize());
 }
 
+/**
+ * Fur against the light: hair tips catch the sky, so the outline of an animal always reads, also at night. The rim is
+ * strongest from above and fades on the belly. Bosses pass their own colour.
+ */
+export function addFur(mat: THREE.MeshStandardMaterial, color: number, amount: number) {
+  const rim = { value: new THREE.Color(color) };
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uRim = rim;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRim;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        float furF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.6);
+        totalEmissiveRadiance += uRim * furF * (0.45 + 0.55 * saturate(normal.y)) * ${amount.toFixed(3)} * (0.4 + diffuseColor.g * 2.0);`,
+      );
+  };
+  mat.customProgramCacheKey = () => `fur:${amount}`;
+}
+
 const SPECIES_VARIANT_TINT = 0.07;
+/** Melted skins by species and variant step: building one takes a few milliseconds, and packs share them. */
+const skinCache = new Map<string, SkinMesh[]>();
 
 // ---------------------------------------------------------------- the model
 export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): AnimalModel {
-  const variant = opts.variant ?? 0.5;
+  const variant = Math.round((opts.variant ?? 0.5) * 4) / 4;
   const sizeK = (opts.scale ?? 1) * (1 + (variant - 0.5) * 0.1);
   const src = def.body;
   const b: BodyDef = {
@@ -270,11 +306,38 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
 
   const opt = (o?: Partial<PartOpts>): PartOpts => ({ counter: null, spine: null, shade: 0.34, rough: 0.07, ...o });
   const m4 = new THREE.Matrix4();
+  // While `soft` is on, round parts are collected for the melted skin instead of being added as separate balls.
+  let soft = false;
+  const softBody: SoftPart[] = [];
+  const softHead: SoftPart[] = [];
+  const headBones = new Set<THREE.Bone>();
+  const softPart = (kind: 'ell' | 'taper', bn: THREE.Bone, a: THREE.Vector3, bb: THREE.Vector3, r: THREE.Vector3, q: THREE.Quaternion, color: number, o?: Partial<PartOpts>) => {
+    const po = opt(o);
+    const base = new THREE.Color(color);
+    const belly = po.counter === null ? null : new THREE.Color(po.counter);
+    const back = po.spine === null ? null : new THREE.Color(po.spine);
+    (headBones.has(bn) ? softHead : softBody).push({
+      kind,
+      bone: idx(bn),
+      a: a.clone(),
+      b: bb.clone(),
+      r,
+      q: q.clone().invert(),
+      color: (ny, out) => {
+        out.copy(base);
+        if (belly) out.lerp(belly, smooth(-0.05, -0.75, ny));
+        if (back) out.lerp(back, smooth(0.45, 0.97, ny) * 0.75);
+        out.multiplyScalar(1 - po.shade * (0.5 - 0.5 * ny));
+      },
+    });
+  };
   const ell = (bn: THREE.Bone, c: THREE.Vector3, rx: number, ry: number, rz: number, color: number, q?: THREE.Quaternion, o?: Partial<PartOpts>, fine = true) => {
+    if (soft && color !== noseC) return softPart('ell', bn, c, c, V(rx, ry, rz), q ?? new THREE.Quaternion(), color, o);
     m4.compose(c, q ?? new THREE.Quaternion(), V(rx, ry, rz));
     builder.add(sphereGeo(fine), m4, idx(bn), color, opt(o));
   };
   const taper = (bn: THREE.Bone, a: THREE.Vector3, bb: THREE.Vector3, ra: number, rb: number, color: number, o?: Partial<PartOpts>) => {
+    if (soft) return softPart('taper', bn, a, bb, V(ra, rb, 0), new THREE.Quaternion(), color, o);
     const d = a.clone().sub(bb);
     const len = d.length();
     m4.compose(a.clone().add(bb).multiplyScalar(0.5), qDir(UP, d), V(ra, len, ra));
@@ -293,13 +356,14 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
   const limb = (bn: THREE.Bone, a: THREE.Vector3, bb: THREE.Vector3, r: number, color: number, o?: Partial<PartOpts>, rz?: number) => {
     const d = bb.clone().sub(a);
     const len = d.length();
+    if (soft) return softPart('ell', bn, a.clone().add(bb).multiplyScalar(0.5), bb, V(r, len * 0.5 + r * 0.25, rz ?? r), qDir(UP, d), color, o);
     m4.compose(a.clone().add(bb).multiplyScalar(0.5), qDir(UP, d), V(r, len * 0.5 + r * 0.25, rz ?? r));
     builder.add(sphereGeo(false), m4, idx(bn), color, opt(o));
   };
 
   const fur = opt({ counter: accent, spine: dark });
   const eyeParts: { at: THREE.Vector3; r: number; color: number }[] = [];
-  let model: Omit<AnimalModel, 'group' | 'mesh' | 'eyes' | 'mat' | 'eyeMat' | 'mats' | 'top' | 'dispose' | 'boneRest'>;
+  let model: Omit<AnimalModel, 'group' | 'mesh' | 'eyes' | 'mat' | 'eyeMat' | 'shine' | 'mats' | 'top' | 'dispose' | 'boneRest'>;
   let kit: ModelKit | null = null;
 
   if (b.bird) model = buildBird();
@@ -382,6 +446,7 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
     const isDeer = b.ears === 'deer';
     const pred = def.role === 'predator';
 
+    soft = true;
     // ---- torso: barrel, deep chest, haunch; species shapes
     const chestK = id === 'vildsvin' ? 1.16 : id === 'ulv' || id === 'raev' ? 1.06 : 1.03;
     const haunchK = id === 'vildsvin' ? 0.86 : id === 'hare' ? 1.18 : id === 'elg' ? 0.9 : id === 'ulv' ? 0.88 : 1;
@@ -422,7 +487,7 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
     if (b.mane) {
       if (pred) {
         // ruff around the neck
-        ell(neck, nb.clone().addScaledVector(nDir, neckLen * 0.4).add(V(0, 0.02, 0)), neckR0 * 1.18, neckR0 * 1.15, neckR0 * 0.85, main, undefined, { ...fur, rough: 0.2 });
+        ell(neck, nb.clone().addScaledVector(nDir, neckLen * 0.4).add(V(0, 0.02, 0)), neckR0 * 1.28, neckR0 * 1.42, neckR0 * 1.0, main, undefined, { ...fur, rough: 0.2 });
       } else if (id === 'vildsvin') {
         cone(neck, nb.clone().add(V(0, neckR0 * 0.6, 0)), nb.clone().add(V(0, neckR0 * 1.25, -0.04)), 0.05, dark);
       } else {
@@ -434,6 +499,7 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
 
     // ---- head
     const head = bone('head', hj, neck);
+    headBones.add(head);
     const nd =
       b.neck === 'upright' ? V(0, id === 'elg' ? -0.85 : -0.62, 1).normalize() : b.neck === 'level' ? V(0, -0.2, 1).normalize() : b.neck === 'low' ? V(0, -0.3, 1).normalize() : V(0, -0.5, 1).normalize();
     const hq = qDir(FWD, nd);
@@ -464,6 +530,7 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
     } else {
       ell(head, s1.clone().addScaledVector(nd, r1 * 0.55).addScaledVector(hUp, r1 * 0.15), r1 * 0.9, r1 * 0.7, r1 * 0.55, noseC, hq, { shade: 0.2, rough: 0.02 });
     }
+    soft = false;
     // eyes: set into the skull, slightly forward
     const eyeR = h * (def.role === 'prey' ? 0.075 : 0.06);
     for (const s of [-1, 1]) {
@@ -570,12 +637,14 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
     }
 
     // ---- tail
-    const tb = V(0, bodyY + ry * 0.45, -rz * 0.95);
+    const tb = V(0, bodyY + ry * 0.45, -rz * (b.tail === 'stub' ? 0.82 : 0.9));
     const tail = bone('tail', tb, pose);
     if (b.tail === 'bushy') {
+      soft = true;
       const end = tb.clone().add(V(0, -b.length * 0.32, -b.length * 0.42));
       limb(tail, tb, end, rx * 0.42, main, { counter: accent, spine: dark, shade: 0.3, rough: 0.2 });
       ell(tail, end.clone().lerp(tb, -0.12), rx * 0.3, rx * 0.3, rx * 0.45, id === 'raev' ? 0xf4efe6 : 0x2a2626, undefined, { rough: 0.2 });
+      soft = false;
     } else if (b.tail === 'flag') {
       const end = tb.clone().add(V(0, -b.height * 0.32, -b.length * 0.06));
       limb(tail, tb, end, rx * 0.22, main);
@@ -604,6 +673,7 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
       const L = hipH;
       let knee: THREE.Vector3;
       let foot: THREE.Vector3;
+      soft = true;
       if (front) {
         knee = V(hip.x, L * 0.45, hip.z + L * 0.02);
         foot = V(hip.x, 0, hip.z + L * 0.03);
@@ -618,6 +688,7 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
         limb(leg, hip.clone().add(V(0, -L * 0.3, L * 0.06)), knee, lw * 1.0, main, fur);
       }
       const sh = bone(front ? 'shankF' : 'shankB', knee, leg);
+      soft = !b.hooves;
       if (b.hooves) {
         const fet = foot.clone().add(V(0, L * 0.1, front ? -0.01 : -0.015));
         taper(sh, knee, fet, lw * 0.62, lw * 0.4, legLow, { counter: null, spine: null, shade: 0.25, rough: 0.05 });
@@ -632,8 +703,10 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
         taper(sh, knee, ankle, lw * thick, lw * thick * 0.75, legLow, { counter: null, spine: null, shade: 0.28, rough: 0.08 });
         if (id === 'hare' && !front) ell(sh, foot.clone().add(V(0, 0.03, 0.06)), lw * 0.8, 0.03, L * 0.45, main);
         else ell(sh, foot.clone().add(V(0, lw * 0.42, lw * 0.4)), lw * (id === 'bjorn' ? 1.15 : 0.78), lw * 0.42, lw * (id === 'bjorn' ? 1.5 : 1.05), legLow, undefined, { shade: 0.3 });
+        soft = false;
         if (id === 'bjorn') for (const c of [-1, 0, 1]) cone(sh, foot.clone().add(V(c * lw * 0.5, lw * 0.3, lw * 1.5)), foot.clone().add(V(c * lw * 0.55, lw * 0.05, lw * 1.95)), lw * 0.12, 0x2a2420); // claws
       }
+      soft = false;
       legs.push(leg);
       shanks.push(sh);
       hipY.push(hipH);
@@ -642,7 +715,11 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
 
     kit = {
       b,
-      ell: (bn, c, a, bb, cc, color, q, o) => ell(bn, c, a, bb, cc, color, q, o),
+      ell: (bn, c, a, bb, cc, color, q, o) => {
+        soft = Math.min(a, bb, cc) > b.width * 0.12;
+        ell(bn, c, a, bb, cc, color, q, o);
+        soft = false;
+      },
       taper: (bn, a, bb, ra, rb, color, o) => taper(bn, a, bb, ra, rb, color, o),
       cone: (bn, a, bb, r, color, o) => cone(bn, a, bb, r, color, o),
       bones: { pose, neck, head, tail, ears, legs, shanks },
@@ -666,17 +743,28 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
       p.add(bn);
     } else bn.position.copy(at);
   }
+  if (softBody.length) {
+    const key = `${def.id}|${variant}|${sizeK}`;
+    let skins = opts.extras ? undefined : skinCache.get(key);
+    if (!skins) {
+      const long = b.length + b.head * 2;
+      skins = [buildSkin(softBody, long / 44, b.width * 0.3, 1.1 / b.width), buildSkin(softHead, b.head / 10, b.head * 0.3, 1.1 / b.width)];
+      if (!opts.extras) skinCache.set(key, skins);
+    }
+    for (const s of skins) builder.addSkin(s);
+  }
   const geo = builder.build();
   const mat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
+    color: new THREE.Color(2.1, 2.1, 2.1), // the fur texture averages well below white
     vertexColors: true,
     roughness: 0.88,
     map: furTexture(),
     bumpMap: furTexture(),
-    bumpScale: 0.9,
+    bumpScale: 2.2,
     emissive: b.glow ? 0x9fb8ff : 0x000000,
     emissiveIntensity: b.glow ? 0.35 : 0,
   });
+  addFur(mat, 0x9aa6b4, 0.1);
   const mesh = new THREE.SkinnedMesh(geo, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = false;
@@ -707,6 +795,14 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
   eyes.castShadow = false;
   model.head.add(eyes);
 
+  // eyeshine: two points of light that stay visible far beyond the lantern
+  const shineGeo = new THREE.BufferGeometry().setFromPoints(eyeParts.map((e) => e.at.clone().sub(rest.get(model.head)!)));
+  const shineMat = new THREE.PointsMaterial({ color: b.eyeshine, size: 3.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, map: softDot(0.35), fog: false });
+  const shine = new THREE.Points(shineGeo, shineMat);
+  shine.visible = false;
+  shine.frustumCulled = false;
+  model.head.add(shine);
+
   const group = new THREE.Group();
   group.add(mesh);
   const top = builder.top;
@@ -717,6 +813,7 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
     eyes,
     mat,
     eyeMat,
+    shine,
     mats: [mat],
     top,
     boneRest: rest,
@@ -725,6 +822,8 @@ export function buildAnimalModel(def: SpeciesDef, opts: ModelOptions = {}): Anim
       eg.dispose();
       mat.dispose();
       eyeMat.dispose();
+      shineGeo.dispose();
+      shineMat.dispose();
       skeleton.dispose();
     },
   };

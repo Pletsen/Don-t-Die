@@ -50,14 +50,16 @@ export interface QualityProfile {
   vegetation: number; // multiplier on grass / ferns / bushes
   viewScale: number; // multiplier on view distance
   rays: boolean; // light shafts through the trees
+  treeLod: number; // metres before trees switch to their light version
+  shadowEvery: number; // redraw the shadow map every n frames
 }
 
 /** Quality steps from lowest to highest, used by the automatic FPS-based selection. */
 export const QUALITY_ORDER: Quality[] = ['low', 'medium', 'high', 'ultra'];
 
 export function qualityProfile(q: Quality = settings.quality): QualityProfile {
-  if (q === 'low') return { pixelRatioMax: 1, msaa: 0, bloom: false, shadowMap: 1024, vegetation: 0.35, viewScale: 0.75, rays: false };
-  if (q === 'medium') return { pixelRatioMax: 1.25, msaa: 0, bloom: true, shadowMap: 2048, vegetation: 0.65, viewScale: 0.9, rays: true };
-  if (q === 'high') return { pixelRatioMax: 1.5, msaa: 4, bloom: true, shadowMap: 2048, vegetation: 1, viewScale: 1, rays: true };
-  return { pixelRatioMax: 2, msaa: 4, bloom: true, shadowMap: 4096, vegetation: 1.25, viewScale: 1.15, rays: true };
+  if (q === 'low') return { pixelRatioMax: 1, msaa: 0, bloom: false, shadowMap: 1024, vegetation: 0.35, viewScale: 0.75, rays: false, treeLod: 8, shadowEvery: 3 };
+  if (q === 'medium') return { pixelRatioMax: 1.25, msaa: 0, bloom: true, shadowMap: 2048, vegetation: 0.65, viewScale: 0.9, rays: true, treeLod: 18, shadowEvery: 2 };
+  if (q === 'high') return { pixelRatioMax: 1.5, msaa: 4, bloom: true, shadowMap: 2048, vegetation: 1, viewScale: 1, rays: true, treeLod: 30, shadowEvery: 1 };
+  return { pixelRatioMax: 2, msaa: 4, bloom: true, shadowMap: 4096, vegetation: 1.25, viewScale: 1.15, rays: true, treeLod: 50, shadowEvery: 1 };
 }

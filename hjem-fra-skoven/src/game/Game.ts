@@ -119,7 +119,7 @@ export class Game {
     root.appendChild(this.renderer.domElement);
     this.input = new Input(this.renderer.domElement);
     this.hud = new Hud(ui);
-    this.screens = new Screens(ui, () => this.audio.play('ui_click'));
+    this.screens = new Screens(ui, () => this.audio.play('ui_click'), () => this.audio.play('ui_hover'));
     this.setupPost();
     addEventListener('resize', () => this.resize());
     this.resize();
@@ -231,6 +231,9 @@ export class Game {
   }
 
   /** Aims the light shafts at the sun on screen; they fade out as it leaves the view. */
+  private duel = false;
+  private frameNo = 0;
+
   private updateRays() {
     const u = this.gradePass.uniforms;
     const p = this.sunPos.copy(this.world.sunDirection).multiplyScalar(50).add(this.camera.position).project(this.camera);
@@ -321,6 +324,7 @@ export class Game {
     this.scene.add(this.drift.points);
     this.fireflies = this.level.tod > 0.4 ? new Fireflies() : undefined;
     if (this.fireflies) this.scene.add(this.fireflies.points);
+    this.duel = false;
     this.animals = spawnAnimals(this.level, this.world);
     for (const a of this.animals) {
       this.scene.add(a.group);
@@ -826,6 +830,12 @@ export class Game {
     else if (w.look === 'stone') this.audio.play('sling_release');
     else this.audio.play(w.look === 'knife' ? 'throw_light' : 'throw_heavy');
     this.rig.kick(0.03 + 0.03 * power);
+    if (w.id === 'jagtbue' && power > 0.6) this.hud.endTip(HELP.draw);
+    // the shot is heard passing down range, not only leaving the bow
+    if (w.spin || (w.look === 'arrow' && power > 0.4)) {
+      const at = origin.clone().addScaledVector(dir, 7);
+      this.delayed.push({ t: 7 / speed, fn: () => this.audio.play(w.spin ? 'throw_spin' : 'arrow_whoosh', { pos: at, volume: 0.5 + 0.5 * power }) });
+    }
   }
 
   private melee(w: WeaponDef, e: Effective) {
@@ -1140,6 +1150,12 @@ export class Game {
     const guarded = this.boss && !this.boss.dead;
     if (this.boss) {
       const show = this.boss.awake && !this.boss.dead;
+      if (show && !this.duel) {
+        // a duel, not a stampede: the rest of the forest clears out
+        this.duel = true;
+        const ctx = this.animalCtx();
+        for (const a of this.animals) if (!this.boss.ownsAnimal(a)) a.yieldToBoss(ctx);
+      }
       this.hud.setBoss(show ? this.boss.bossName : null, this.boss.hp / this.boss.maxHp);
       this.director.setBossEngaged(show);
     }
@@ -1353,14 +1369,25 @@ export class Game {
     } else if (this.state === 'paused') {
       // frozen
     } else {
-      // menu / hub / ending backdrop: orbit slowly around the start or the cave
       this.wind.update(dt);
-      const atCave = this.state !== 'menu';
-      const focus = atCave ? this.world.caveEntrance : this.world.spawn;
-      const a = this.time * 0.06;
-      const r = atCave ? 16 : 12;
-      this.camera.position.set(focus.x + Math.sin(a) * r, focus.y + 4.5, focus.z + Math.cos(a) * r + (atCave ? 5 : 0));
-      this.camera.lookAt(focus.x, focus.y + (atCave ? 3 : 2), focus.z);
+      const w = this.world;
+      const cam = this.camera;
+      if (this.state === 'menu') {
+        // menu: drift along the path home at eye level, looking ahead
+        const len = Math.max(20, w.level.length - 40);
+        const z = -4 - ((this.time * 0.7) % len);
+        const x = w.trailX(z);
+        cam.position.set(x, w.height(x, z) + 1.75 + Math.sin(this.time * 0.5) * 0.05, z);
+        const zz = z - 14;
+        // aim left of the path, so the path runs beside the menu card
+        cam.lookAt(w.trailX(zz) - 4.5, w.height(w.trailX(zz), zz) + 2.4, zz);
+      } else {
+        // hub and ending: sitting outside the cave with the fire to the right of the card
+        const f = w.caveEntrance;
+        const a = Math.sin(this.time * 0.08) * 0.12 + 0.25;
+        cam.position.set(f.x + Math.sin(a) * 13, f.y + 2.1, f.z + Math.cos(a) * 13);
+        cam.lookAt(f.x - (this.state === 'hub' ? 5.5 : 0), f.y + 2.3, f.z);
+      }
       if (this.camera.fov !== 60) {
         this.camera.fov = 60;
         this.camera.updateProjectionMatrix();
@@ -1377,6 +1404,11 @@ export class Game {
     if (render) {
       this.renderer.info.reset();
       this.updateRays();
+      // lower settings redraw the shadows every 2nd or 3rd frame: at speed nobody sees it, and it is a third of the work
+      const sm = this.renderer.shadowMap;
+      const every = qualityProfile().shadowEvery;
+      sm.autoUpdate = every === 1;
+      if (every > 1 && this.frameNo++ % every === 0) sm.needsUpdate = true;
       this.composer.render(dt);
     }
     this.input.endFrame();

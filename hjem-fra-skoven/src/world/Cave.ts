@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng } from '../game/rng';
-import { displace } from './Vegetation';
+import { tex } from './assets';
+import { displace, patchRock } from './Vegetation';
 import { antlerPairGeometry } from './props';
 import { grainTexture, smokeTexture, softDot } from './textures';
 
@@ -22,14 +23,13 @@ export class Cave {
   private emberMat: THREE.ShaderMaterial;
   private uTime = { value: 0 };
 
-  constructor(night: number, fogColor: number, moss: number) {
+  constructor(night: number, fogColor: number) {
     const rng = new Rng(77);
     const g = this.group;
 
     // ---------- rock heap: smooth displaced rocks merged into one mesh, moss on the upward faces ----------
     const rocks: THREE.BufferGeometry[] = [];
-    const rockCol = new THREE.Color(0x6d6a62);
-    const mossCol = new THREE.Color(0x4a5a2a).lerp(new THREE.Color(moss), 0.3);
+    const rockCol = new THREE.Color(0.8, 0.77, 0.72); // tint; the photo gives the rock its colour and moss
     const tmp = new THREE.Color();
     const rock = (x: number, y: number, z: number, sx: number, sy: number, sz: number, seed: number, ry = 0) => {
       let geo: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 3);
@@ -42,13 +42,10 @@ export class Cave {
       geo.translate(x, y, z);
       geo.computeVertexNormals();
       const p = geo.attributes.position;
-      const n = geo.attributes.normal;
       const col = new Float32Array(p.count * 3);
       for (let i = 0; i < p.count; i++) {
-        const up = n.getY(i);
-        const m = Math.max(0, Math.min(1, (up - 0.45) * 2.2)) * (0.75 + 0.25 * Math.sin(p.getX(i) * 1.7 + p.getZ(i) * 1.3));
         const dirt = Math.max(0, 1 - p.getY(i) / 1.2) * 0.35;
-        tmp.copy(rockCol).multiplyScalar(0.85 + 0.25 * Math.sin(p.getX(i) * 0.9 + p.getY(i) * 1.4)).lerp(mossCol, m);
+        tmp.copy(rockCol).multiplyScalar(0.85 + 0.2 * Math.sin(p.getX(i) * 0.9 + p.getY(i) * 1.4));
         tmp.multiplyScalar(1 - dirt);
         col[i * 3] = tmp.r;
         col[i * 3 + 1] = tmp.g;
@@ -68,8 +65,8 @@ export class Cave {
     rock(6.6, 0.6, 2.1, 1.2, 0.9, 1.1, 9);
     const rockGeo = mergeGeometries(rocks)!;
     rocks.forEach((r) => r.dispose());
-    const rockTex = grainTexture(21, 0.45);
-    const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: rockTex, bumpMap: rockTex, bumpScale: 2 });
+    const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+    patchRock(rockMat, 0.26, 0.9);
     const heap = new THREE.Mesh(rockGeo, rockMat);
     heap.castShadow = heap.receiveShadow = true;
     g.add(heap);
@@ -139,7 +136,7 @@ export class Cave {
       c.translate(Math.sin(a) * 0.35, 0, 4 + Math.cos(a) * 0.35);
       wood.push(stripTo(c, ['position', 'normal']));
     }
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5a4430, roughness: 0.95, map: rockTex });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0xb09a80, roughness: 0.95, map: tex('bark_pine'), normalMap: tex('bark_pine_n') });
     const woodMesh = new THREE.Mesh(mergeGeometries(wood)!, woodMat);
     wood.forEach((w) => w.dispose());
     woodMesh.castShadow = woodMesh.receiveShadow = true;
@@ -164,7 +161,7 @@ export class Cave {
     }
     const pelt = new THREE.CircleGeometry(0.75, 9).rotateX(-Math.PI / 2).scale(1, 1, 0.7).translate(-1.6, 0.04, 4.3);
     hides.push(stripTo(pelt, ['position', 'normal']));
-    const hideMat = new THREE.MeshStandardMaterial({ color: 0x7a5a3c, roughness: 1, side: THREE.DoubleSide, map: rockTex });
+    const hideMat = new THREE.MeshStandardMaterial({ color: 0x7a5a3c, roughness: 1, side: THREE.DoubleSide, map: grainTexture(21, 0.45) });
     const hideMesh = new THREE.Mesh(mergeGeometries(hides)!, hideMat);
     hides.forEach((h) => h.dispose());
     hideMesh.castShadow = true;
@@ -187,7 +184,7 @@ export class Cave {
       s.translate(Math.cos(a) * 0.85, 0.1, 4 + Math.sin(a) * 0.85);
       stones.push(stripTo(s.index ? s.toNonIndexed() : s, ['position', 'normal']));
     }
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x55534d, roughness: 0.9, map: rockTex });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9a968c, roughness: 0.9, map: tex('rock') });
     const stoneMesh = new THREE.Mesh(mergeGeometries(stones)!, stoneMat);
     stones.forEach((s) => s.dispose());
     stoneMesh.castShadow = true;
@@ -335,7 +332,7 @@ export class Cave {
       fragmentShader: `uniform sampler2D map; uniform vec3 uCol; uniform vec3 uFire; uniform vec3 uFog; uniform float uFogAmt; uniform float uNight;
         varying vec2 vUv; varying float vT;
         void main(){
-          float a = texture2D(map, vUv).a * 2.6;
+          float a = texture2D(map, vUv).a * 0.75;
           a *= smoothstep(0.0, 0.06, vT) * (1.0 - smoothstep(0.55, 1.0, vT));
           // lit orange from the fire below, more so at night
           vec3 col = mix(uCol, uFire * 0.55, (1.0 - smoothstep(0.0, 0.25, vT)) * (0.3 + 0.6 * uNight));

@@ -4,7 +4,7 @@ import type { BossAttack, BossDef } from '../data/bosses';
 import { PLAYER } from '../data/balance';
 import type { World } from '../world/World';
 import { Animal, type AnimalContext } from './Animal';
-import type { ModelKit } from './models';
+import { addFur, type ModelKit } from './models';
 
 /**
  * Boss animals: the alpha wolf (L10), the giant moose (L20) and the scarred giant bear at the cave (L30).
@@ -107,18 +107,6 @@ function decorate(b: BossDef, k: ModelKit) {
   }
 }
 
-/** Adds a Fresnel rim to the boss material so it reads against fog and night. */
-function addRim(mat: THREE.MeshStandardMaterial, color: number) {
-  const rim = { value: new THREE.Color(color) };
-  mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uRim = rim;
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRim;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uRim * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0) * 0.22;');
-  };
-  mat.customProgramCacheKey = () => 'boss-rim';
-}
-
 export class Boss extends Animal {
   override readonly isBoss = true;
   readonly bossName: string;
@@ -171,7 +159,7 @@ export class Boss extends Animal {
     this.phaseMarks = [bdef0.phases[0], bdef0.phases[1]];
     this.world = world;
     this.home.set(x, world.height(x, z), z);
-    addRim(this.model.mat, bdef0.rim);
+    addFur(this.model.mat, bdef0.rim, 0.4);
     if (bdef0.id === 'alfaulv' && this.model.ears[1]) this.model.ears[1].scale.set(1, 0.6, 1); // torn ear
     this.model.mesh.castShadow = true;
     this.heading = Math.PI * 0 + (bdef0.id === 'kaempebjorn' ? 0 : this.heading);
@@ -210,6 +198,11 @@ export class Boss extends Animal {
     this.modeT = t;
     this.state =
       m === 'wait' ? (this.awareness > 0.3 ? 'alert' : 'idle') : m === 'telegraph' ? 'windup' : m === 'active' ? 'strike' : m === 'move' ? 'chase' : m === 'retreat' ? 'flee' : 'recover';
+  }
+
+  /** One of the wolves this boss called in? */
+  ownsAnimal(a: Animal): boolean {
+    return this.adds.includes(a);
   }
 
   private wake() {

@@ -154,7 +154,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     radius: 0.55, meat: 1, shards: 3, trophies: 0,
     body: {
       length: 0.78, height: 0.3, width: 0.26, legs: 0.34, head: 0.19, color: 0xc4601e, accent: 0xf4efe6, dark: 0x1e1612,
-      neck: 'level', ears: 'pointed', earSize: 1.25, snout: 1.0, tail: 'bushy', hooves: false, eyeshine: 0xffe08a,
+      neck: 'level', ears: 'pointed', earSize: 1.35, snout: 0.85, tail: 'bushy', hooves: false, eyeshine: 0xffe08a,
     },
   },
   vildsvin: {
@@ -189,8 +189,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     aggroRange: 0, giveUp: 70, damage: 14, attackRange: 2.0, windup: 0.45, cooldown: 1.0, lunge: 1.8,
     radius: 0.8, meat: 3, shards: 6, trophies: 0,
     body: {
-      length: 1.25, height: 0.46, width: 0.36, legs: 0.66, head: 0.28, color: 0x6c6c70, accent: 0xc9c6bd, dark: 0x2e2c2c,
-      neck: 'level', ears: 'pointed', earSize: 1, snout: 1.05, tail: 'bushy', hooves: false, eyeshine: 0xffd27a, mane: true,
+      length: 1.25, height: 0.46, width: 0.36, legs: 0.6, head: 0.32, color: 0x5f5a55, accent: 0xb8ae9c, dark: 0x2e2c2c,
+      neck: 'level', ears: 'pointed', earSize: 1.1, snout: 0.78, tail: 'bushy', hooves: false, eyeshine: 0xffd27a, mane: true,
     },
   },
   bjorn: {

@@ -4,7 +4,7 @@ import { Rng } from '../game/rng';
 import type { LevelDef } from '../data/levels';
 import { qualityProfile } from '../game/settings';
 import { tex } from './assets';
-import { barkTexture, grainTexture } from './textures';
+import { birchTexture, grainTexture } from './textures';
 
 /**
  * Uniforms shared by every swaying / fading vegetation material. World updates them once per frame.
@@ -44,6 +44,9 @@ export interface VegChunk {
   z1: number;
   /** Hide the chunk when the camera is further than this along z (Infinity = only the view distance applies). */
   maxDist: number;
+  /** Full geometry, and the light one used beyond the LOD distance (trees only). */
+  near: THREE.BufferGeometry;
+  far?: THREE.BufferGeometry;
 }
 
 export interface SwayOptions {
@@ -69,6 +72,9 @@ export function patchLeaf(frag: string, glow: number): string {
         vec2 lfUv = vMapUv * vec2(textureSize(map, 0));
         float lfMip = max(0.0, 0.5 * log2(max(dot(dFdx(lfUv), dFdx(lfUv)), dot(dFdy(lfUv), dFdy(lfUv)))));
         diffuseColor.a *= 1.0 + lfMip * 0.22;
+        // a card seen edge-on is just a spike: let it vanish, its neighbours cover for it
+        vec3 lfN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+        diffuseColor.a *= smoothstep(0.06, 0.3, abs(dot(lfN, normalize(vViewPosition))));
       }
       #include <alphatest_fragment>`,
     )
@@ -334,23 +340,25 @@ function branchCards(blobs: Blob[], perBlob: number, seed: number, centre: THREE
   return g;
 }
 
-function spruceCards(seed: number): THREE.BufferGeometry {
+/** `far` = the light version for distant trees: half as many branches, each wider and flatter. */
+function spruceCards(seed: number, far = false): THREE.BufferGeometry {
   let s = seed;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const parts: THREE.BufferGeometry[] = [];
   spruceTiers().forEach((tier, i) => {
-    for (let k = 0; k < tier.n; k++) {
-      const a = (k / tier.n) * Math.PI * 2 + i * 1.1 + rnd() * 0.5;
+    const n = far ? Math.max(3, Math.round(tier.n * 0.55)) : tier.n;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + i * 1.1 + rnd() * 0.5;
       const len = tier.r * (0.88 + rnd() * 0.24);
-      const w = len * 0.95 + 0.25;
-      const card = new THREE.PlaneGeometry(w, len, 2, 3).translate(0, len / 2, 0);
+      const w = (len * 0.95 + 0.25) * (far ? 1.55 : 1);
+      const card = new THREE.PlaneGeometry(w, len, far ? 1 : 2, far ? 2 : 3).translate(0, len / 2, 0);
       const p = card.attributes.position;
       const up = 0.32 * (i / 10); // the top branches reach up, the lower ones hang
       for (let j = 0; j < p.count; j++) {
         const t = p.getY(j) / len;
         const side = Math.abs(p.getX(j)) / (w / 2);
         // along +z, hanging in a curve with the tip lifting again; the sides sag like a roof
-        const y = len * (up * t - 0.5 * t * t + 0.16 * t * t * t) - side * side * w * 0.3 * (0.4 + t);
+        const y = len * (up * t - 0.5 * t * t + 0.16 * t * t * t) - side * side * w * (far ? 0.14 : 0.3) * (0.4 + t);
         p.setXYZ(j, p.getX(j), y, t * len);
       }
       card.rotateZ((rnd() - 0.5) * 0.35);
@@ -509,7 +517,7 @@ class Batch {
     out: VegChunk[],
     geo: THREE.BufferGeometry,
     mat: THREE.Material | THREE.Material[],
-    opts: { cast: boolean; receive?: boolean; chunk?: number; maxDist?: number },
+    opts: { cast: boolean; receive?: boolean; chunk?: number; maxDist?: number; far?: THREE.BufferGeometry },
   ) {
     const size = opts.chunk ?? CHUNK;
     const groups = new Map<number, number[]>();
@@ -539,7 +547,7 @@ class Batch {
       mesh.receiveShadow = opts.receive ?? true;
       mesh.computeBoundingSphere();
       scene.add(mesh);
-      out.push({ mesh, z0: k * size - 6, z1: (k + 1) * size + 6, maxDist: opts.maxDist ?? Infinity });
+      out.push({ mesh, z0: k * size - 6, z1: (k + 1) * size + 6, maxDist: opts.maxDist ?? Infinity, near: geo, far: opts.far });
     }
   }
 }
@@ -598,7 +606,7 @@ export function buildVegetation(c: VegCtx): VegResult {
 
   const pineBark = own(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: tex('bark_pine'), normalMap: tex('bark_pine_n') }));
   const barkMat = own(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: tex('bark_oak'), normalMap: tex('bark_oak_n') }));
-  const birchMat = own(new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.9, map: own(barkTexture(4, true)) }));
+  const birchMat = own(new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.9, map: own(birchTexture(4)) }));
   const coreMat = (amp: number) => {
     const m = own(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, vertexColors: true }));
     addSway(m, uniforms, amp, 2.2, { occlude: true });
@@ -620,12 +628,13 @@ export function buildVegetation(c: VegCtx): VegResult {
   // the core masses sit inside the leaves and only fill the gaps
   const inner = (b: Blob[], k: number) => b.map((o) => ({ ...o, r: o.r * k }));
   const groups = [
-    { kind: 0, trunkGeo: trunk(8, 0.36, 0.05), core: spruceCore(), cards: spruceCards(5), map: tex('spruce'), tmat: pineBark, amp: 0.0016, glow: 0.1 },
+    { kind: 0, trunkGeo: trunk(8, 0.36, 0.05), core: spruceCore(), cards: spruceCards(5), far: spruceCards(5, true), map: tex('spruce'), tmat: pineBark, amp: 0.0016, glow: 0.1 },
     {
       kind: 1,
       trunkGeo: trunk(5.2, 0.45, 0.22, [new THREE.Vector3(1.6, 2.4, 0.4), new THREE.Vector3(-1.4, 2.2, -0.5), new THREE.Vector3(0.2, 2.8, -1.4)]),
       core: null,
       cards: branchCards(OAK_BLOBS, 26, 17, oakC),
+      far: branchCards(OAK_BLOBS, 11, 17, oakC, 1.75),
       map: tex('oak'),
       tmat: barkMat,
       amp: 0.0022,
@@ -636,6 +645,7 @@ export function buildVegetation(c: VegCtx): VegResult {
       trunkGeo: trunk(8, 0.2, 0.05),
       core: null,
       cards: branchCards(BIRCH_BLOBS, 20, 23, birchC, 1.35),
+      far: branchCards(BIRCH_BLOBS, 9, 23, birchC, 1.85),
       map: tex('birch'),
       tmat: birchMat,
       amp: 0.0026,
@@ -646,6 +656,7 @@ export function buildVegetation(c: VegCtx): VegResult {
     own(g.trunkGeo);
     if (g.core) own(g.core);
     own(g.cards);
+    own(g.far);
     const list = trees.filter((t) => t.kind === g.kind);
     const tb = new Batch();
     const cb = new Batch();
@@ -669,7 +680,7 @@ export function buildVegetation(c: VegCtx): VegResult {
     }
     tb.emit(scene, chunks, g.trunkGeo, g.tmat, { cast: true });
     if (g.core) ib.emit(scene, chunks, g.core, coreMat(g.amp), { cast: true });
-    cb.emit(scene, chunks, g.cards, cardMat(g.map, g.amp, g.glow), { cast: true });
+    cb.emit(scene, chunks, g.cards, cardMat(g.map, g.amp, g.glow), { cast: true, far: g.far });
   }
 
   // ---------- rocks (three shapes, mossy on top) ----------
@@ -749,7 +760,7 @@ export function buildVegetation(c: VegCtx): VegResult {
     const tall = mead > 0.8 && rng.next() < 0.15 ? 1.45 : 1;
     const dry = rng.next() < 0.18 ? 1 : 0;
     col.setRGB(0.95 + dry * 0.55 + rng.range(-0.15, 0.15), 1.45 + rng.range(-0.2, 0.2), 0.75 + rng.range(-0.1, 0.1)).multiplyScalar(dim);
-    grassB.add(x, c.height(x, z) - 0.02, z, s, s * rng.range(0.7, 1.1) * tall, rng.range(0, 6.28), col);
+    grassB.add(x, c.height(x, z) - 0.09, z, s, s * rng.range(0.7, 1.1) * tall, rng.range(0, 6.28), col);
   }
   grassB.emit(scene, chunks, grassGeo, grassMat, { cast: false, maxDist: grassFar + 6 });
 

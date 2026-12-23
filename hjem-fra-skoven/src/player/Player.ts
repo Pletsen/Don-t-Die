@@ -223,9 +223,10 @@ export class Player {
       m.emissiveIntensity = 0;
     }
     const C = {
-      cloak: 0x6f8445,
-      cloakDark: 0x4f5e34,
-      hood: 0x4a5632,
+      cloak: 0x73774c,
+      cloakDark: 0x5a5a3a,
+      cape: 0x97764f,
+      hood: 0x6b5038,
       leather: 0x5a3d26,
       leatherDark: 0x34241a,
       skin: 0xc29274,
@@ -306,9 +307,13 @@ export class Player {
       part(new THREE.BoxGeometry(0.13, 0.15, 0.08), C.leatherDark, 0.2, 0.93, 0.1, 0, 0.5, 0),
       part(new THREE.BoxGeometry(0.12, 0.14, 0.08), C.leatherDark, -0.17, 0.93, -0.14, 0, 0.6, 0),
       part(new THREE.BoxGeometry(0.04, 0.2, 0.05), C.leatherDark, -0.22, 0.88, 0.08, 0.1, 0, 0),
+      // quiver strap across the chest and back
+      part(new THREE.TorusGeometry(0.24, 0.014, 5, 30).scale(1, 1.28, 1).rotateY(Math.PI / 2).scale(1, 1, 0.84).rotateZ(-0.72), C.leather, 0, 1.22, 0.015),
       // quiver on the back, tilted so the arrows come up over the right shoulder, clear of the head
-      part(new THREE.CylinderGeometry(0.06, 0.05, 0.5, 8), C.leather, -0.15, 1.2, -0.26, 0, 0, 0.35),
-      part(new THREE.CylinderGeometry(0.064, 0.064, 0.04, 8), C.leatherDark, -0.235, 1.43, -0.26, 0, 0, 0.35),
+      part(new THREE.CylinderGeometry(0.062, 0.05, 0.5, 12), C.leather, -0.15, 1.2, -0.3, 0, 0, 0.35),
+      part(new THREE.CylinderGeometry(0.067, 0.067, 0.045, 12), C.fur, -0.235, 1.43, -0.3, 0, 0, 0.35),
+      part(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 12), C.leatherDark, -0.16, 1.225, -0.3, 0, 0, 0.35),
+      part(new THREE.CylinderGeometry(0.057, 0.057, 0.02, 12), C.leatherDark, -0.1, 1.06, -0.3, 0, 0, 0.35),
     ];
     for (let i = 0; i < 4; i++) {
       const ox = (i - 1.5) * 0.022;
@@ -317,10 +322,10 @@ export class Player {
       const t = 0.08 + 0.02 * (i % 2);
       const bx = -0.235 - Math.sin(0.35) * t + ox;
       const by = 1.43 + Math.cos(0.35) * t;
-      solidParts.push(part(new THREE.CylinderGeometry(0.006, 0.006, 0.18, 4), C.shaft, bx, by, -0.26 + oz, 0, 0, 0.35));
+      solidParts.push(part(new THREE.CylinderGeometry(0.006, 0.006, 0.18, 4), C.shaft, bx, by, -0.3 + oz, 0, 0, 0.35));
       const fx = -0.235 - Math.sin(0.35) * (t + 0.06) + ox;
       const fy = 1.43 + Math.cos(0.35) * (t + 0.06);
-      solidParts.push(part(new THREE.BoxGeometry(0.004, 0.06, 0.035), C.fletch, fx, fy, -0.26 + oz, 0, 0, 0.35));
+      solidParts.push(part(new THREE.BoxGeometry(0.004, 0.06, 0.035), C.fletch, fx, fy, -0.3 + oz, 0, 0, 0.35));
     }
     // torso breathes about the hips
     const breathe = new THREE.Group();
@@ -345,7 +350,8 @@ export class Player {
     merged(
       [
         part(new THREE.CylinderGeometry(0.235, 0.34, 0.42, 14, 2, true, 0.32, TAU - 0.64), C.cloakDark, 0, 0.78, 0, 0, 0, 0, 1, 1, 0.8),
-        part(new THREE.CylinderGeometry(0.14, 0.29, 0.17, 14, 1, true), C.fur, 0, 1.46, -0.005, 0, 0, 0, 1, 1, 0.82),
+        part(new THREE.CylinderGeometry(0.12, 0.25, 0.13, 14, 1, true), C.fur, 0, 1.47, -0.005, 0, 0, 0, 1, 1, 0.82),
+        part(furCollar(0.25, 1.49, 26, 0.1), C.fur),
         part(new THREE.CylinderGeometry(0.16, 0.2, 0.16, 12, 1, true, Math.PI * 0.62, Math.PI * 0.76), C.hood, 0, 1.58, -0.02),
       ],
       sheet,
@@ -384,9 +390,9 @@ export class Player {
     );
 
     // ---- cape hanging from the shoulders (spring driven) ----
-    const capeGeo = part(new THREE.PlaneGeometry(0.46, 0.72, 1, 4), C.cloakDark);
+    const capeGeo = capeGeometry(C.cape);
     this.cape = new THREE.Mesh(capeGeo, sheet);
-    this.cape.position.set(0, 1.44 - 0.36, -0.2);
+    this.cape.position.set(0, 1.45 - 0.39, -0.21);
     this.cape.castShadow = true;
     this.capeBase = Float32Array.from(capeGeo.attributes.position.array as Float32Array);
     upperC.add(this.cape);
@@ -816,13 +822,14 @@ export class Player {
     const arr = pos.array as Float32Array;
     for (let i = 0; i < pos.count; i++) {
       const y = base[i * 3 + 1];
-      const u = (0.36 - y) / 0.72; // 0 at the shoulders, 1 at the hem
+      const u = clamp((0.39 - y) / 0.78, 0, 1); // 0 at the shoulders, 1 at the hem
       const b1 = 2 * u * (1 - u);
       const b2 = u * u;
       arr[i * 3] = base[i * 3] + b1 * mx + b2 * hx;
-      arr[i * 3 + 2] = -0.14 * u + b1 * mz + b2 * Math.min(hz, 0.25) - 0.02 * Math.abs(base[i * 3]) * u;
+      arr[i * 3 + 2] = base[i * 3 + 2] - 0.12 * u + b1 * mz + b2 * Math.min(hz, 0.25);
     }
     pos.needsUpdate = true;
+    this.cape.geometry.computeVertexNormals();
   }
 
   /** Hurt flash and the camera-proximity fade. */
@@ -968,21 +975,76 @@ let clothTex: THREE.CanvasTexture | null = null;
 /** Woven cloth grain, shared by the hunter's clothes. */
 function clothTexture(): THREE.CanvasTexture {
   if (clothTex) return clothTex;
+  // coarse wool: a twill weave with uneven yarn, worn patches and a few pulled threads
+  const S = 256;
   const c = document.createElement('canvas');
-  c.width = c.height = 64;
+  c.width = c.height = S;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#ddd';
-  g.fillRect(0, 0, 64, 64);
-  for (let y = 0; y < 64; y += 2) {
-    for (let x = 0; x < 64; x += 2) {
-      const v = 190 + ((x * 7 + y * 13) % 5) * 12 + (((x >> 1) + (y >> 1)) % 2) * 10;
-      g.fillStyle = `rgb(${v},${v},${v})`;
-      g.fillRect(x, y, 2, 2);
+  const img = g.createImageData(S, S);
+  let seed = 4711;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const yarn = Array.from({ length: S }, () => rnd());
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const twill = (((x + y) >> 1) & 3) < 2 ? 1 : 0;
+      const worn = Math.sin((x / S) * TAU * 2 + Math.sin((y / S) * TAU) * 2) * Math.sin((y / S) * TAU * 3 + 1);
+      const v = 176 + twill * 26 + yarn[y] * 18 + yarn[(x * 3) % S] * 14 + worn * 12 + (rnd() - 0.5) * 26;
+      const k = (y * S + x) * 4;
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = v;
+      img.data[k + 3] = 255;
     }
-  }
+  g.putImageData(img, 0, 0);
   clothTex = new THREE.CanvasTexture(c);
   clothTex.wrapS = clothTex.wrapT = THREE.RepeatWrapping;
-  clothTex.repeat.set(3, 3);
+  clothTex.repeat.set(2, 2);
+  clothTex.anisotropy = 4;
   clothTex.colorSpace = THREE.SRGBColorSpace;
   return clothTex;
+}
+
+/**
+ * The cape: gathered at the shoulders, wider and ragged at the hem, with folds that deepen downwards. Folds are baked
+ * into the shape and the vertex colours, so the cloth reads as heavy wool from behind, where the player always looks.
+ */
+function capeGeometry(color: number): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(0.44, 0.78, 22, 10);
+  const p = g.attributes.position;
+  const col = new Float32Array(p.count * 3);
+  const c = new THREE.Color(color);
+  for (let i = 0; i < p.count; i++) {
+    const s = p.getX(i) / 0.22; // -1..1 across
+    const u = 0.5 - p.getY(i) / 0.78; // 0 at the shoulders, 1 at the hem
+    const fold = Math.sin(s * 8.5 + 0.7 * Math.sin(u * 3)) * 0.65 + Math.sin(s * 15 + 1.7) * 0.35;
+    const x = s * (0.2 + 0.1 * u);
+    const z = -fold * 0.026 * (0.35 + u) + s * s * 0.075;
+    const hem = u > 0.95 ? (Math.sin(i * 7.3) * 0.5 + Math.sin(i * 3.1) * 0.5) * 0.028 : 0;
+    p.setXYZ(i, x, 0.39 - u * 0.8 + hem, z);
+    const k = (0.72 + fold * 0.3) * (1 - 0.35 * Math.max(0, u - 0.72) / 0.28); // mud-dark hem
+    col[i * 3] = c.r * k;
+    col[i * 3 + 1] = c.g * k;
+    col[i * 3 + 2] = c.b * k;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Tufts of fur sticking out round a collar: short cones leaning outwards and down, two rows. */
+function furCollar(r: number, y: number, n: number, len: number): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  let seed = 99;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let row = 0; row < 3; row++)
+    for (let i = 0; i < n; i++) {
+      const a = ((i + row * 0.5 + rnd() * 0.5) / n) * TAU;
+      const l = len * (0.75 + rnd() * 0.5);
+      const rr = r * (0.72 + row * 0.17);
+      const g = new THREE.ConeGeometry(0.02, l, 4, 1, true);
+      g.translate(0, l / 2, 0);
+      g.rotateX(Math.PI * (0.62 + row * 0.1 + rnd() * 0.08)); // tip out and down
+      g.rotateY(a);
+      g.translate(Math.sin(a) * rr, y - row * 0.028, Math.cos(a) * rr * 0.86);
+      parts.push(g);
+    }
+  return mergeGeometries(parts)!;
 }

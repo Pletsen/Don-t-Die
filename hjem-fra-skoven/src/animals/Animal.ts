@@ -93,6 +93,9 @@ class Spring {
   }
 }
 
+/** Seconds a hit animal flashes pale: a pop on impact, after that the blood does the talking. */
+const FLASH = 0.08;
+
 /** One animal with simple senses (scent along the wind, hearing, a sight cone), a state machine and procedural motion. */
 export class Animal {
   readonly group: THREE.Group;
@@ -331,7 +334,7 @@ export class Animal {
     const point = info?.point ?? this.hitCenterInto(_d);
     dmg *= this.damageMul(point);
     this.hp -= dmg;
-    this.flash = 0.22;
+    this.flash = FLASH;
     const dir = _a;
     if (info?.dir) dir.copy(info.dir);
     else dir.set(this.pos.x - from.x, 0, this.pos.z - from.z);
@@ -588,11 +591,11 @@ export class Animal {
   protected updateFlash(dt: number) {
     if (this.flash <= 0) return;
     this.flash -= dt;
-    const k = Math.max(0, this.flash / 0.22);
+    const k = Math.max(0, this.flash / FLASH);
     const m = this.model.mat;
     if (k > 0) {
-      m.emissive.setRGB(0.9 * k, 0.12 * k, 0.08 * k);
-      m.emissiveIntensity = 0.35;
+      m.emissive.setRGB(1, 0.9, 0.75);
+      m.emissiveIntensity = 0.16 * k;
     } else {
       m.emissive.copy(this.baseEmissive);
       m.emissiveIntensity = this.baseEmissiveI;
@@ -800,6 +803,14 @@ export class Animal {
     const room = Math.max(0, d - def.attackRange * 0.75);
     this.goalSpeed = Math.min(def.run, Math.sqrt(2 * def.accel * 1.6 * room) + 0.4);
     if (d < def.attackRange) this.startWindup(ctx, def.windup);
+  }
+
+  /** The boss is up: everything else leaves the clearing and keeps out of it (unless the hunter shoots it). */
+  yieldToBoss(ctx: AnimalContext) {
+    if (this.dead || this.isBoss) return;
+    this.giveUp(ctx);
+    this.awareness = 0;
+    this.calm = 600;
   }
 
   protected giveUp(ctx: AnimalContext) {
@@ -1404,6 +1415,8 @@ export class Animal {
     }
     this.eyeGlow = damp(this.eyeGlow, target, 4, dt);
     this.model.eyeMat.emissiveIntensity = this.eyeGlow;
+    this.model.shine.visible = this.eyeGlow > 0.05;
+    this.model.shine.material.opacity = Math.min(1, this.eyeGlow * 0.45);
   }
 
   protected updateMarker(ctx: AnimalContext) {
@@ -1487,6 +1500,7 @@ export class Animal {
     m.tail.rotation.set(-0.2 * relax, 0, 0);
     for (const w of m.wings) w.rotation.set(0, 0, 0.3 * relax);
     this.model.eyeMat.emissiveIntensity = 0;
+    this.model.shine.visible = false;
     // sink away at the very end
     if (t > T.corpseTime - 3) this.group.position.y -= (t - (T.corpseTime - 3)) * 0.25;
     if (t > T.corpseTime) this.removable = true;

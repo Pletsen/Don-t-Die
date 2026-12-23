@@ -10,10 +10,11 @@ const CSS = `
 .scr{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-family:Georgia,'Times New Roman',serif;color:#efe8d2;
   background:radial-gradient(ellipse at center,rgba(8,12,9,.45),rgba(4,6,5,.86));pointer-events:auto;overflow:auto}
 .scr.on{display:flex}
-.scr.clear{background:linear-gradient(90deg,rgba(4,6,5,.86) 0%,rgba(4,6,5,.55) 46%,rgba(4,6,5,0) 75%)}
+.scr.clear{background:linear-gradient(90deg,rgba(4,6,5,.6) 0%,rgba(4,6,5,.3) 45%,rgba(4,6,5,0) 70%)}
 .scr .card{max-width:820px;width:calc(100% - 32px);padding:26px 34px;background:rgba(14,18,14,.84);border:1px solid rgba(220,200,150,.28);
   box-shadow:0 10px 50px #000;border-radius:4px;margin:16px;box-sizing:border-box;max-height:calc(100vh - 32px);overflow:auto}
-.scr .card.side{margin-right:auto;margin-left:5vw;max-width:520px;background:rgba(14,18,14,.7)}
+.scr .card.side{margin-right:auto;margin-left:5vw;max-width:520px;background:rgba(14,18,14,.72)}
+.scr .card.hub{margin-right:auto;margin-left:3vw;max-width:760px;width:min(760px,calc(100% - 32px))}
 .scr .logo{font-size:clamp(44px,9vw,96px);letter-spacing:.18em;margin:0 0 2px;color:#f1dfae;font-weight:normal;line-height:1;
   text-shadow:0 2px 18px rgba(0,0,0,.8),0 0 40px rgba(255,190,90,.12)}
 .scr .logo small{display:block;font-size:13px;letter-spacing:.42em;color:#a8b58a;margin-top:10px;text-transform:uppercase}
@@ -36,7 +37,7 @@ const CSS = `
 .scr .row button{margin:0;padding:6px 14px;font-size:14px}
 .scr .locked{opacity:.4}
 .scr .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 4px}
-.scr .tabs button{margin:0;padding:7px 12px;font-size:13px;background:transparent;color:#cdbf98;border:1px solid rgba(220,200,150,.3)}
+.scr .tabs button{margin:0;padding:7px 10px;font-size:12.5px;letter-spacing:.03em;background:transparent;color:#cdbf98;border:1px solid rgba(220,200,150,.3)}
 .scr .tabs button.on{background:#e0c47a;color:#1a140a}
 .scr .wcard{border:1px solid rgba(255,255,255,.12);padding:10px 14px;margin:10px 0;background:rgba(255,255,255,.03)}
 .scr .wcard h4{margin:0;font-size:19px;font-weight:normal;color:#f1dfae}
@@ -51,7 +52,7 @@ const CSS = `
   box-shadow:0 1px 4px rgba(0,0,0,.6);padding:0;margin:0}
 .scr .node:hover{transform:translate(-50%,-50%) scale(1.15)}
 .scr .node.boss{width:34px;height:34px;background:#d9a35a;font-weight:bold}
-.scr .node.lock{background:#5b5b58;color:#999;cursor:default;border-color:#333}
+.scr .node.lock{background:#8d8266;color:#3a3020;cursor:default;border-color:#4a3c28;opacity:.85}
 .scr .node.sel{outline:3px solid #fff4c8;outline-offset:2px}
 .scr .node.new{background:#ffd76a;animation:pulse 1.4s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,215,106,.35)}}
@@ -111,7 +112,7 @@ export class Screens {
   private el: HTMLDivElement;
   private tab = 'map';
 
-  constructor(parent: HTMLElement, private click: () => void = () => {}) {
+  constructor(parent: HTMLElement, private click: () => void = () => {}, private hover: () => void = () => {}) {
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.appendChild(style);
@@ -120,6 +121,12 @@ export class Screens {
     parent.appendChild(this.el);
     this.el.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('button')) this.click();
+    });
+    let over: Element | null = null;
+    this.el.addEventListener('mouseover', (e) => {
+      const b = (e.target as HTMLElement).closest('button:not(:disabled)');
+      if (b && b !== over) this.hover();
+      over = b;
     });
   }
 
@@ -229,7 +236,7 @@ export class Screens {
       <button id="go">Gå ud i skoven – bane ${sel}${BOSS_NAMES[sel] ? ` (${BOSS_NAMES[sel]})` : ''}</button>
       <button id="settings" class="ghost">Indstillinger</button>
       <button id="menu" class="ghost">Hovedmenu</button>
-    `);
+    `, 'clear', 'hub');
     this.on('#go', cb.go);
     this.on('#settings', cb.settings);
     this.on('#menu', cb.menu);
