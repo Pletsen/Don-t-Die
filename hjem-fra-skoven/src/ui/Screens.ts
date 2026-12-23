@@ -162,7 +162,7 @@ export class Screens {
         <b>Højre museknap</b><span>sigt (zoom og ro på hånden)</span>
         <b>Shift</b><span>løb (koster pust og larmer)</span>
         <b>Mellemrum</b><span>hop</span>
-        <b>Ctrl eller C</b><span>undvigerulle</span>
+        <b>C eller Ctrl</b><span>undvigerulle</span>
         <b>E</b><span>saml op, spis kød, tag fælder op</span>
         <b>1-4 · hjul</b><span>skift våben</span>
         <b>Esc eller P</b><span>pause og indstillinger</span>
@@ -178,8 +178,17 @@ export class Screens {
     );
     this.on('#play', cb.play);
     this.on('#settings', cb.settings);
+    const label = this.el.querySelector('#reset')?.textContent ?? '';
     this.on('#reset', () => {
-      if (confirm('Slet dit fremskridt og start forfra?')) cb.reset();
+      // asks on the button itself: browser dialogs are blocked when the game runs inside another page
+      const b = this.el.querySelector('#reset') as HTMLButtonElement;
+      if (b.dataset.sure) return cb.reset();
+      b.dataset.sure = '1';
+      b.textContent = 'Slet alt? Klik igen';
+      setTimeout(() => {
+        delete b.dataset.sure;
+        b.textContent = label;
+      }, 4000);
     });
   }
 

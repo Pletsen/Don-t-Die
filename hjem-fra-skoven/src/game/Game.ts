@@ -48,7 +48,7 @@ const HELP: Record<string, string> = {
   wind: 'Et dyr har fået færten af dig. Se vindkompasset: driver din fært hen mod dyrene, lugter de dig langt væk.',
   pickup: 'Tryk E for at samle kød, skærv og pile op.',
   eat: 'Du er såret. Tryk E for at spise et stykke kød.',
-  roll: 'Et rovdyr jagter dig! Tryk Ctrl (eller C) for at rulle væk, når det springer.',
+  roll: 'Et rovdyr jagter dig! Tryk C (eller Ctrl) for at rulle væk, når det springer.',
   cave: 'Hulen er lige foran. Gå ind for at komme i sikkerhed.',
   jump: 'Mellemrum hopper over sten og væltede stammer.',
 };
@@ -122,6 +122,10 @@ export class Game {
     this.screens = new Screens(ui, () => this.audio.play('ui_click'), () => this.audio.play('ui_hover'));
     this.setupPost();
     addEventListener('resize', () => this.resize());
+    // Ctrl (roll) while W is held is the browser's "close tab": make it ask first in the middle of a hunt
+    addEventListener('beforeunload', (e) => {
+      if (this.state === 'playing' && this.requireLock) e.preventDefault();
+    });
     this.resize();
 
     this.input.onLockChange = (locked) => {

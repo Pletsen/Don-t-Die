@@ -85,3 +85,8 @@ Regler: se `POLISH.md` i projektmappen. Kort om afvigelser, besluttet med Søren
 - Horisonten tegnes med takkede graner i stedet for runde klumper. Sten er ikke længere kornede i kanten.
 - Fluesvampe har hvid stok og prikker og er omtrent halvt så store.
 - Kontrol: alle tre bosser kæmpet til ende, bane 3, 8, 17, 20, 24 og 29 gået fra start til hule, 150 af 150 skud ramte. Ingen fejl i konsollen.
+
+## Iteration 9 – Klar til at køre på en webside
+- "Slet fremskridt" spørger på selve knappen (browserens dialog er blokeret i en ramme).
+- W + Ctrl er browserens "luk fane". Midt i en jagt spørger browseren nu først, og hjælpen nævner C som rulletast før Ctrl.
+- Kontrol: bygget udgave kørt i en lukket ramme med streng CSP: mus låst, 177 lyde hentet, ingen fejl.
