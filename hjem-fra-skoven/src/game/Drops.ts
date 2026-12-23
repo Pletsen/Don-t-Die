@@ -152,7 +152,7 @@ export class Drops {
 
   /** `focus` (the hunter) makes nearby loot twinkle more often and its ring a little stronger. */
   update(time: number, focus?: THREE.Vector3) {
-    this.S.mats.ring.opacity = 0.12 + 0.1 * (0.5 + 0.5 * Math.sin(time * 2.4));
+    this.S.mats.ring.opacity = 0.2 + 0.14 * (0.5 + 0.5 * Math.sin(time * 2.4));
     for (const d of this.list) {
       const dist = focus ? Math.hypot(d.pos.x - focus.x, d.pos.z - focus.z) : 20;
       const near = Math.max(0, 1 - dist / 9);
@@ -161,7 +161,7 @@ export class Drops {
       const t = ((time + d.phase) % period) / period;
       const tw = t < 0.14 ? Math.sin((t / 0.14) * Math.PI) : 0;
       // keep the glint readable at distance: grow it a little with distance
-      const size = (0.16 + Math.min(0.22, dist * 0.012)) * tw;
+      const size = (0.2 + Math.min(0.4, dist * 0.018)) * tw;
       d.glint.scale.setScalar(Math.max(0.001, size));
       d.glint.material.rotation = time * 0.6;
       d.ring.scale.setScalar((d.kind === 'trophies' ? 1.4 : 1.0) * (1 + near * 0.15));

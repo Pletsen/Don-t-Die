@@ -5,7 +5,7 @@ import { lightingAt, nightAt, type Lighting } from '../data/lighting';
 import { qualityProfile } from '../game/settings';
 import { Cave } from './Cave';
 import { Horizon, Sky } from './Sky';
-import { buildVegetation, type VegChunk, type WindUniforms } from './Vegetation';
+import { buildVegetation, type VegChunk, type WindUniforms, FLAT_SLOTS } from './Vegetation';
 import { tex } from './assets';
 import { groundMaterial, trailMaterial } from './ground';
 
@@ -66,7 +66,9 @@ export class World {
     uFocusZ: { value: 0 },
     uGrassNear: { value: 12 },
     uGrassFar: { value: 46 },
+    uFlat: { value: Array.from({ length: FLAT_SLOTS }, () => new THREE.Vector4(0, 0, 0.01, 0)) },
   };
+  private flatNext = 0;
   private colliders: Collider[] = [];
   private grid = new Map<number, Collider[]>();
   private fill: THREE.DirectionalLight;
@@ -496,6 +498,13 @@ export class World {
     return true;
   }
 
+  /** Presses the grass down around a kill, so the animal and its loot can be seen. The oldest spot is reused. */
+  clearAt(x: number, z: number, r: number) {
+    const spots = this.windUniforms.uFlat!.value;
+    spots[1 + this.flatNext].set(x, z, r, 0);
+    this.flatNext = (this.flatNext + 1) % (FLAT_SLOTS - 1);
+  }
+
   /** Direction (x, z) and strength of the wind, for swaying grass and trees. */
   setWind(dx: number, dz: number, strength: number) {
     this.windUniforms.uWind.value.set(dx * strength, 0, dz * strength);
@@ -584,10 +593,16 @@ export class World {
       const chest = this.tmpChest.set(focus.x, focus.y + 1.1, focus.z);
       const view = this.tmpView.copy(chest).applyMatrix4(camera.matrixWorldInverse);
       chest.project(camera);
-      U.uFocusPx!.value.set((chest.x * 0.5 + 0.5) * this.bufSize.x, (chest.y * 0.5 + 0.5) * this.bufSize.y);
-      U.uFocusR!.value = this.bufSize.y * 0.16;
+      // the circle covers both the hunter and the crosshair
+      U.uFocusPx!.value.set((chest.x * 0.25 + 0.5) * this.bufSize.x, (chest.y * 0.25 + 0.5) * this.bufSize.y);
+      U.uFocusR!.value = this.bufSize.y * 0.3;
       U.uFocusZ!.value = -view.z;
     } else U.uFocusR!.value = 0;
+
+    // ---------- grass gives way under the hunter and sinks under kills ----------
+    const flat = U.uFlat!.value;
+    flat[0].set(focus.x, focus.z, 0.75, inMenu ? 0 : 0.55);
+    for (let i = 1; i < flat.length; i++) if (flat[i].z > 0.1) flat[i].w = Math.min(0.85, flat[i].w + dt * 1.6);
 
     // ---------- vegetation chunks by distance along the level ----------
     const cz = camera.position.z;

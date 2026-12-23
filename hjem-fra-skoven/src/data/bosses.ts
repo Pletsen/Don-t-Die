@@ -72,7 +72,7 @@ export const BOSSES: Record<BossId, BossDef> = {
       sweep: { min: 0, max: 5, weight: 2, telegraph: 0.6, commit: 0.25, active: 0.3, recovery: 0.8, damage: 30, phase: 1 },
       kick: { min: 0, max: 4.5, weight: 0, telegraph: 0.6, commit: 0.2, active: 0.2, recovery: 0.7, damage: 22, phase: 1 },
     },
-    extra: { chargeSpeed: 13, chargeTurn: 0.6, stun: 2.5, stunMul: 1.5, ringRadius: 5, ringTime: 0.4, chain: 3 },
+    extra: { chargeSpeed: 13, chargeTurn: 0.6, lureDist: 5.5, stun: 2.5, stunMul: 1.5, ringRadius: 5, ringTime: 0.4, chain: 3 },
   },
   kaempebjorn: {
     id: 'kaempebjorn', level: 30, name: 'Den arrede bjørn', base: 'bjorn', scale: 1.9,

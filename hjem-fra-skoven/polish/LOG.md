@@ -75,3 +75,13 @@ Regler: se `POLISH.md` i projektmappen. Kort om afvigelser, besluttet med Søren
   Efter, Høj: 802 / 1163 / 1268. Mellem: 408 / 561 / 606 i frames uden skygge. Lav: 329 / 757 (med skygge) / 483.
 - Rigtig fps kan ikke måles i containeren (ingen grafikkort).
 - Kontrol: alle 30 baner starter, bane 1, 6, 10, 15, 20 og 30 er gået fra start til hule uden at sidde fast, og alle tre bosser er kæmpet til ende.
+
+## Iteration 8 – Udsyn, kæmpe-elg og småting
+- Grene tæt på kameraet: prikmønsteret er erstattet af en blød overgang (alpha-to-coverage på Høj/Ultra, fint korn på Lav/Mellem).
+  Grene mellem kamera og jæger forsvinder nu også rundt om sigtekornet.
+- Græsset presses ned under nedlagte dyr og en smule under jægeren (`World.clearAt`). Ringen og glimtet på bytte er lidt tydeligere.
+- **Kæmpe-elgen (ændrer spiloplevelsen)**: træer ude i skoven stopper den ikke længere. Kun et træ, der står højst 5,5 m fra
+  jægeren (`lureDist`), gør den svimmel. Målt over 4 kampe a 40 s: før 17 af 28 angreb endte i et træ, nu 5 af 27.
+- Horisonten tegnes med takkede graner i stedet for runde klumper. Sten er ikke længere kornede i kanten.
+- Fluesvampe har hvid stok og prikker og er omtrent halvt så store.
+- Kontrol: alle tre bosser kæmpet til ende, bane 3, 8, 17, 20, 24 og 29 gået fra start til hule, 150 af 150 skud ramte. Ingen fejl i konsollen.

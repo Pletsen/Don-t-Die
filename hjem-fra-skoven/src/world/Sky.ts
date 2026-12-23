@@ -247,10 +247,10 @@ function mergeSimple(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return out;
 }
 
-/** Alpha canvas with a band of tree tops (pines and broadleaf) over gentle hills. Tiles horizontally. */
+/** Alpha canvas with a band of tree tops over gentle hills: mostly ragged spruces, some broadleaf crowns. Tiles horizontally. */
 function silhouetteTexture(): THREE.CanvasTexture {
-  const W = 1024;
-  const H = 128;
+  const W = 2048;
+  const H = 256;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -259,50 +259,51 @@ function silhouetteTexture(): THREE.CanvasTexture {
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   g.fillStyle = '#fff';
   // hills: y measured from the bottom
-  const hill = (x: number) => 26 + 12 * Math.sin((x / W) * Math.PI * 2 * 2 + 0.6) + 7 * Math.sin((x / W) * Math.PI * 2 * 5 + 2.1);
-  g.beginPath();
-  g.moveTo(0, H);
-  for (let x = 0; x <= W; x += 4) g.lineTo(x, H - hill(x));
-  g.lineTo(W, H);
-  g.closePath();
-  g.fill();
-  for (let i = 0; i < 260; i++) {
-    const x = rnd() * W;
-    const base = H - hill(x) + 6;
-    const h = 22 + rnd() * 60;
+  const hill = (x: number) => 50 + 26 * Math.sin((x / W) * Math.PI * 4 + 0.6) + 14 * Math.sin((x / W) * Math.PI * 10 + 2.1);
+  // every shape is drawn three times, so the texture tiles without a seam
+  const fill = (pts: [number, number][]) => {
     for (const dx of [0, -W, W]) {
-      if (rnd() < 0.62) {
-        // pine: a narrow ragged spire
-        const w = h * (0.22 + rnd() * 0.08);
-        g.beginPath();
-        g.moveTo(x + dx - w, base);
-        const steps = 6;
-        for (let k = 1; k <= steps; k++) {
-          const t = k / steps;
-          const y = base - h * t;
-          const ww = w * (1 - t) * (k % 2 ? 1.15 : 0.8);
-          g.lineTo(x + dx - ww, y);
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x + dx, y) : g.moveTo(x + dx, y)));
+      g.closePath();
+      g.fill();
+    }
+  };
+  const ground: [number, number][] = [[0, H]];
+  for (let x = 0; x <= W; x += 4) ground.push([x, H - hill(x) - rnd() * 5]);
+  ground.push([W, H]);
+  fill(ground);
+  for (let i = 0; i < 420; i++) {
+    const x = rnd() * W;
+    const base = H - hill(x) + 10;
+    if (rnd() < 0.8) {
+      // spruce: drooping tiers, uneven from side to side
+      const h = 34 + rnd() * 78;
+      const w = h * (0.15 + rnd() * 0.06);
+      const n = 7 + Math.floor(rnd() * 4);
+      const side = (dir: number) => {
+        const out: [number, number][] = [];
+        for (let k = 0; k < n; k++) {
+          const t = k / n;
+          const tip = w * (1 - t) * (0.8 + rnd() * 0.4);
+          out.push([x + dir * tip, base - h * t + 3], [x + dir * tip * 0.45, base - h * (t + 0.6 / n)]);
         }
-        g.lineTo(x + dx, base - h - 4);
-        for (let k = steps; k >= 1; k--) {
-          const t = k / steps;
-          const y = base - h * t;
-          const ww = w * (1 - t) * (k % 2 ? 1.15 : 0.8);
-          g.lineTo(x + dx + ww, y);
-        }
-        g.lineTo(x + dx + w, base);
-        g.closePath();
-        g.fill();
-      } else {
-        // broadleaf: a cluster of round masses
-        const r = h * 0.28;
-        for (let k = 0; k < 4; k++) {
-          g.beginPath();
-          g.arc(x + dx + (rnd() - 0.5) * r * 1.6, base - h * 0.55 - rnd() * h * 0.35, r * (0.6 + rnd() * 0.5), 0, Math.PI * 2);
-          g.fill();
-        }
-        g.fillRect(x + dx - r * 0.8, base - h * 0.55, r * 1.6, h * 0.55);
+        return out;
+      };
+      fill([...side(-1), [x, base - h - 5], ...side(1).reverse()]);
+    } else {
+      // broadleaf: a wide crown with a crumbly edge
+      const r = 15 + rnd() * 17;
+      const cy = base - r * 1.25;
+      const a0 = rnd() * 6;
+      const pts: [number, number][] = [];
+      for (let k = 0; k < 40; k++) {
+        const a = (k / 40) * Math.PI * 2;
+        const rr = r * (0.86 + 0.14 * Math.sin(a * 3 + a0) + (rnd() - 0.5) * 0.2);
+        pts.push([x + Math.cos(a) * rr * 1.15, cy + Math.sin(a) * rr]);
       }
+      fill(pts);
+      g.fillRect(x - 2, cy, 4, r * 1.6);
     }
   }
   const t = new THREE.CanvasTexture(c);

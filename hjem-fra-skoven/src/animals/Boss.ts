@@ -619,7 +619,14 @@ export class Boss extends Animal {
       this.chargeDist += this.speedNow * dt;
       // trees stop it (the moose is stunned: the big punish window)
       const probe = this.def.radius * 0.6 + 0.6;
-      if (!this.world.isFree(this.pos.x + Math.sin(this.heading) * probe, this.pos.z + Math.cos(this.heading) * probe, 0.3)) {
+      // the moose shoulders past trees out in the forest; only one close to the hunter (who lured it there) stops it
+      const lured = id !== 'kaempeelg' || d < this.x('lureDist');
+      const blocked = !this.world.isFree(this.pos.x + Math.sin(this.heading) * probe, this.pos.z + Math.cos(this.heading) * probe, 0.3);
+      if (blocked && !lured) {
+        this.avoid = true;
+        this.turnMul *= 4;
+        this.speedNow = Math.max(speed * 0.55, this.speedNow - 50 * dt);
+      } else if (blocked) {
         ctx.onImpact?.('thud', 5, this.pos);
         ctx.onCue?.(this, 'stun');
         this.frontPoint(_v, 1);

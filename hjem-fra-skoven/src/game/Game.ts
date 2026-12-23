@@ -942,6 +942,7 @@ export class Game {
   private onKilled(a: Animal) {
     const d = a.def;
     const deathPos = (a as unknown as { deathPos?: () => THREE.Vector3 }).deathPos?.() ?? a.pos;
+    this.world.clearAt(deathPos.x, deathPos.z, 1.7 + d.radius * 0.6);
     this.drops.spawn('meat', d.meat, deathPos);
     this.drops.spawn('shards', d.shards, deathPos);
     this.run.kills++;

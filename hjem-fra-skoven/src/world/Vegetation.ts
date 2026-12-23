@@ -9,7 +9,7 @@ import { birchTexture, grainTexture } from './textures';
 /**
  * Uniforms shared by every swaying / fading vegetation material. World updates them once per frame.
  * - uFocusPx / uFocusR / uFocusZ: the hunter's chest on screen (pixels), the radius of the see-through circle
- *   (pixels) and the hunter's view depth. Foliage in front of the hunter inside the circle is dithered away.
+ *   (pixels) and the hunter's view depth. Foliage in front of the hunter inside the circle fades away.
  * - uGrassNear / uGrassFar: grass and small plants thin out between these distances (smooth, per instance).
  */
 export interface WindUniforms {
@@ -20,7 +20,11 @@ export interface WindUniforms {
   uFocusZ?: { value: number };
   uGrassNear?: { value: number };
   uGrassFar?: { value: number };
+  /** Where grass is pressed down: x, z, radius, strength. Slot 0 is the hunter, the rest are kills. */
+  uFlat?: { value: THREE.Vector4[] };
 }
+
+export const FLAT_SLOTS = 8;
 
 export interface VegCtx {
   scene: THREE.Scene;
@@ -98,8 +102,9 @@ export function patchLeaf(frag: string, glow: number): string {
 }
 
 const FADE_FRAG = `
-  float vegBayer2(vec2 a){ a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
-  float vegBayer4(vec2 a){ return vegBayer2(0.5 * a) * 0.25 + vegBayer2(a); }
+  // interleaved gradient noise: reads as fine grain, where an ordered pattern reads as a grid of dots
+  float vegNoise(vec2 a){ return fract(52.9829189 * fract(dot(a, vec2(0.06711056, 0.00583715)))); }
+  float vegVis;
 `;
 
 /**
@@ -111,6 +116,8 @@ export function addSway(mat: THREE.Material, u: WindUniforms, amp: number, stiff
   const occlude = !!opts.occlude && !!u.uFocusPx;
   const thin = !!opts.distanceThin && !!u.uGrassNear;
   const leaf = opts.leaf ?? 0;
+  // with MSAA the fade is a real blend (alpha to coverage); without it, grain
+  const blend = mat.alphaToCoverage;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = u.uTime;
     shader.uniforms.uWind = u.uWind;
@@ -122,9 +129,11 @@ export function addSway(mat: THREE.Material, u: WindUniforms, amp: number, stiff
     if (u.uGrassNear) {
       shader.uniforms.uGrassNear = u.uGrassNear;
       shader.uniforms.uGrassFar = u.uGrassFar!;
+      shader.uniforms.uFlat = u.uFlat!;
     }
     shader.vertexShader =
       'uniform float uTime;\nuniform vec3 uWind;\nuniform float uGrassNear;\nuniform float uGrassFar;\nvarying float vViewZ;\n' +
+      (thin ? `uniform vec4 uFlat[${FLAT_SLOTS}];\n` : '') +
       shader.vertexShader
         .replace(
           '#include <begin_vertex>',
@@ -147,6 +156,9 @@ export function addSway(mat: THREE.Material, u: WindUniforms, amp: number, stiff
           float thKeep = fract(sin(dot(thO.xz, vec2(12.9898, 78.233))) * 43758.5453);
           float thCut = mix(uGrassNear, uGrassFar, thKeep * thKeep);
           transformed *= 1.0 - smoothstep(thCut - 4.0, thCut, distance(thO.xz, cameraPosition.xz));
+          float thF = 0.0;
+          for (int i = 0; i < ${FLAT_SLOTS}; i++) thF = max(thF, uFlat[i].w * (1.0 - smoothstep(uFlat[i].z * 0.6, uFlat[i].z, distance(thO.xz, uFlat[i].xy))));
+          transformed.y *= 1.0 - thF;
         #endif`
             : ''
         }`,
@@ -160,24 +172,30 @@ export function addSway(mat: THREE.Material, u: WindUniforms, amp: number, stiff
           '#include <clipping_planes_fragment>',
           `#include <clipping_planes_fragment>
           {
-            float vis = ${nearFade ? 'clamp((vViewZ - 0.5) / 1.7, 0.0, 1.0)' : '1.0'};
+            float vis = ${nearFade ? 'smoothstep(0.7, 1.7, vViewZ)' : '1.0'};
             ${
               occlude
                 ? `if (vViewZ < uFocusZ - 0.7 && uFocusR > 0.0) {
               float dd = length(gl_FragCoord.xy - uFocusPx) / uFocusR;
-              vis = min(vis, mix(0.18, 1.0, smoothstep(0.55, 1.0, dd)));
+              vis = min(vis, smoothstep(0.6, 0.95, dd));
             }`
                 : ''
             }
-            if (vegBayer4(gl_FragCoord.xy) >= vis) discard;
+            vegVis = vis;
+            ${blend ? 'if (vis <= 0.0) discard;' : 'if (vegNoise(gl_FragCoord.xy) >= vis) discard;'}
           }`,
+        );
+      if (blend)
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <alphatest_fragment>',
+          '#include <alphatest_fragment>\n  if (vegVis < 1.0) diffuseColor.a *= clamp(vegVis + (vegNoise(gl_FragCoord.xy) - 0.5) * 0.25, 0.0, 1.0);',
         );
     } else {
       shader.fragmentShader = 'varying float vViewZ;\n' + shader.fragmentShader;
     }
     if (leaf > 0) shader.fragmentShader = patchLeaf(shader.fragmentShader, leaf);
   };
-  const key = `veg:${amp}:${stiff}:${nearFade ? 1 : 0}${occlude ? 1 : 0}${thin ? 1 : 0}:${leaf}`;
+  const key = `veg:${amp}:${stiff}:${nearFade ? 1 : 0}${occlude ? 1 : 0}${thin ? 1 : 0}${blend ? 1 : 0}:${leaf}`;
   mat.customProgramCacheKey = () => key;
   mat.needsUpdate = true;
 }
@@ -475,7 +493,9 @@ export function patchRock(mat: THREE.MeshStandardMaterial, scale: number, moss: 
             float hx = dFdx(rkL), hy = dFdy(rkL);
             vec3 r1 = cross(dy, normal), r2 = cross(normal, dx);
             float det = dot(dx, r1);
-            normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2) * 0.12);
+            // at a grazing angle one pixel spans a lot of rock, and the relief would turn into grain
+            float rkF = 0.1 * smoothstep(0.15, 0.6, abs(dot(normal, normalize(vViewPosition))));
+            normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2) * rkF);
           }`,
         );
   };
@@ -843,19 +863,38 @@ export function buildVegetation(c: VegCtx): VegResult {
   flowerB.emit(scene, chunks, flowerGeo, flowerMat, { cast: false, chunk: 48, maxDist: grassFar + 6 });
 
   layer(5);
-  // mushrooms around tree bases
+  // mushrooms around tree bases. The vertex colour is a mask: red = cap (takes the instance colour), green = the
+  // white warts of a fly agaric (only on red caps), black = pale stem.
+  const warts = [[0, 0], [0.9, 0.4], [0.8, 1.7], [0.95, 2.9], [0.75, 4.1], [1, 5.3]].map(([tilt, a]) =>
+    new THREE.SphereGeometry(0.012, 5, 3)
+      .scale(1, 0.5, 1)
+      .translate(Math.sin(tilt) * Math.cos(a) * 0.077, 0.115 + Math.cos(tilt) * 0.056, Math.sin(tilt) * Math.sin(a) * 0.077),
+  );
   const mushGeo = own(
     mergeGeometries(
       [
-        new THREE.CylinderGeometry(0.03, 0.04, 0.12, 6).translate(0, 0.06, 0),
-        new THREE.SphereGeometry(0.075, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.12, 0),
+        new THREE.CylinderGeometry(0.016, 0.026, 0.13, 7).translate(0, 0.055, 0),
+        new THREE.SphereGeometry(0.075, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.56).scale(1, 0.75, 1).translate(0, 0.115, 0),
+        ...warts,
       ].map((g, i) => {
-        paint(g, () => (i === 0 ? 0.95 : 0.8));
+        const mask = i === 0 ? new THREE.Color(0, 0, 0) : i === 1 ? new THREE.Color(1, 0, 0) : new THREE.Color(0, 1, 0);
+        paint(g, () => mask);
         return g;
       }),
     )!,
   );
-  const mushMat = own(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.7 }));
+  const mushMat = own(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.55 }));
+  mushMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <color_vertex>',
+      `#include <color_vertex>
+      #ifdef USE_INSTANCING_COLOR
+        float mCap = max(color.r, color.g * step(instanceColor.r, instanceColor.g * 4.0));
+        vColor.xyz = mix(vec3(0.62, 0.55, 0.42) * ${dim.toFixed(3)}, instanceColor.xyz, mCap);
+      #endif`,
+    );
+  };
+  mushMat.customProgramCacheKey = () => `mush:${dim.toFixed(3)}`;
   const mushB = new Batch();
   for (let i = 0; i < 260; i++) {
     const t = trees[Math.floor(rng.next() * trees.length)];
@@ -864,8 +903,8 @@ export function buildVegetation(c: VegCtx): VegResult {
     const r = 0.7 * t.s + rng.range(0.1, 1.2);
     const x = t.x + Math.cos(a) * r;
     const z = t.z + Math.sin(a) * r;
-    const s = rng.range(0.8, 2.2);
-    col.setHex(rng.next() < 0.5 ? 0xc02a22 : rng.next() < 0.5 ? 0xb8845a : 0xe8dcc0).multiplyScalar(dim);
+    const s = rng.range(0.6, 1.3);
+    col.setHex(rng.next() < 0.4 ? 0xb8261a : rng.next() < 0.5 ? 0xb8845a : 0xe8dcc0).multiplyScalar(dim);
     mushB.add(x, c.height(x, z), z, s, s, 0, col);
   }
   mushB.emit(scene, chunks, mushGeo, mushMat, { cast: false, chunk: 48, maxDist: 40 * q.viewScale });
